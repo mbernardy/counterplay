@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import * as v from 'valibot';
 import { parseDecisionRequest } from '../src/protocol.ts';
-import type { DecisionRequest, Identity } from '../src/protocol.ts';
+import type { DecisionRequest } from '../src/protocol.ts';
 import { PlayerRepositoryLive, PlayerRepositoryTest, requestIdentity } from '../src/player-store.ts';
 import { PlayerService, PlayerServiceLive } from '../src/player-service.ts';
 import type { PlayerCommand } from '../src/player-service.ts';
@@ -52,8 +52,9 @@ for (const adapter of ['memory', 'files'] as const) {
     await call(readOptions);
     await assert.rejects(call({ name: 'makeMove', arguments: { choice: 2, message: '' } }), /Invalid/);
     const submissions = await Promise.all([call(move), call(move)]);
-    assert.deepEqual(submissions[0], { choice: 0, message: '' });
-    assert.deepEqual(submissions[1], { duplicate: true, choice: 0, message: '' });
+    assert.deepEqual(new Set(submissions.map(value => JSON.stringify(value))), new Set([
+      JSON.stringify({ choice: 0, message: '' }), JSON.stringify({ duplicate: true, choice: 0, message: '' }),
+    ]));
     await assert.rejects(call({ name: 'makeMove', arguments: { choice: 1, message: '' } }), /already committed/);
     const complete = await begin(fixture);
     assert.equal(complete.toolCalls.length, 3);
@@ -116,6 +117,14 @@ test('native Flue definitions execute the service and commit without final JSON'
   const result = await runtime.runPromise(Effect.flatMap(PlayerService, s => s.result({ identity })));
   const parsed = v.parse(v.object({ toolCalls: v.array(v.object({ name: v.string() })) }), result);
   assert.deepEqual(parsed.toolCalls.map(call => call.name), ['getGameState', 'getOptions', 'makeMove']);
+  const reflectionRequest = request({ decisionId: 'reflection', task: 'reflect', options: [] });
+  const reflectionIdentity = requestIdentity(reflectionRequest);
+  await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: reflectionRequest })));
+  const reflectionTools = playerTools(command => runtime.runPromise(Effect.flatMap(PlayerService, s => s.execute({ identity: reflectionIdentity, command }))));
+  await reflectionTools[3].run({ ...context, data: {} });
+  const reflected = await reflectionTools[4].run({ ...context, data: reflection.arguments });
+  assert.equal(reflected.terminate, true);
+  assert.deepEqual(reflected.output, reflection.arguments);
   const agentSource = await readFile(new URL('../src/agents/game-player.ts', import.meta.url), 'utf8');
   assert.match(agentSource, /playerTools\(command/);
   assert.match(agentSource, /useTool\(tool\)/);
@@ -155,7 +164,7 @@ test('private file IO persists across processes and runnable source CLI shares a
   const layer = playerLayer({ directory, playerId: 'h0' });
   await Effect.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: fixture })).pipe(Effect.provide(layer)));
   const cli = (verb: string, args = '{}') => JSON.parse(execFileSync(process.execPath, ['packages/agent/src/player-cli.ts', verb, args], {
-    cwd: new URL('../../../', import.meta.url), env: { ...process.env, PLAYER_ID: 'h0', PLAYER_DATA_DIR: directory }, encoding: 'utf8',
+    cwd: new URL('../../../', import.meta.url), env: { ...process.env, PLAYER_ID: 'h0', PLAYER_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe',
   }));
   assert.equal(cli('state').playerId, 'h0');
   assert.equal(cli('options').options.length, 2);
@@ -169,6 +178,7 @@ test('private file IO persists across processes and runnable source CLI shares a
   const entries = await readdir(directory);
   assert.equal(entries.includes('.lock'), false);
   assert.equal(entries.filter(entry => /^[a-f0-9]{64}$/.test(entry)).length, 2);
+  await assert.rejects(Effect.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: request({ player: { id: 'h1', persona: 'human', notes: [] } }) })).pipe(Effect.provide(playerLayer({ directory, playerId: 'h1' })))), /another player/);
   await writeFile(join(directory, 'active.json'), '{malformed');
   assert.throws(() => cli('state'));
 });
@@ -187,6 +197,7 @@ test('HTTP bridge authenticates fixed player, rejects final-only replies, return
     }
   } }, env);
   const post = (body: unknown, token = 'test-token') => app.request('/decide', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await playerApp({ run: async () => {} }, {}).request('/decide', { method: 'POST' })).status, 503);
   assert.equal((await post(fixture, 'wrong')).status, 401);
   assert.equal((await post({ ...fixture, player: { id: 'h1', persona: 'human' } })).status, 403);
   assert.equal((await app.request('/agents/game-player', { method: 'POST', headers: { authorization: 'Bearer test-token' } })).status, 404);
@@ -201,4 +212,17 @@ test('HTTP bridge authenticates fixed player, rejects final-only replies, return
   assert.equal((await post(fixture)).status, 200);
   assert.equal(runs, 2);
   assert.equal((await post({ ...fixture, options: [{ action: 'changed' }] })).status, 409);
+});
+
+test('evidence is bounded by UTF-8 bytes, not characters, and overflow cannot commit notes', async t => {
+  const runtime = ManagedRuntime.make(PlayerServiceLive.pipe(Layer.provide(PlayerRepositoryTest('h0'))));
+  t.after(() => runtime.dispose());
+  const input = request({ decisionId: 'd'.repeat(200), task: 'reflect', options: [], player: { id: 'h0', persona: 'agent', notes: [] } });
+  const bound = requestIdentity(input);
+  await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: input })));
+  const call = (command: PlayerCommand) => runtime.runPromise(Effect.flatMap(PlayerService, s => s.execute({ identity: bound, command })));
+  for (let i = 0; i < 63; i++) await call(scratchpad);
+  // 6000 UTF-16 code units fit the persona budget but exceed the evidence byte limit with prior reads.
+  await assert.rejects(call({ name: 'updateScratchpad', arguments: { notes: [{ text: '界'.repeat(6000), evidence: [1] }] } }), /budget/);
+  await assert.rejects(runtime.runPromise(Effect.flatMap(PlayerService, s => s.result({ identity: bound }))), /No tool submission/);
 });

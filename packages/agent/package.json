@@ -11,7 +11,9 @@
   "dependencies": {
     "@earendil-works/pi-ai": "1.8.0",
     "@flue/runtime": "^2.3.1",
-    "hono": "^4.12.32"
+    "effect": "3.22.6",
+    "hono": "^4.12.32",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@flue/cli": "^2.3.1",

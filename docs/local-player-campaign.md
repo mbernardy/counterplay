@@ -22,6 +22,10 @@ Keep the existing runner-to-agent `POST /decide` bridge, scoped request fields a
 
 Successful action/allocation/travel responses retain `{ choice, message }`; reflection retains `{ notes }`. Add bounded `toolCalls` records containing tool name, decision ID and sanitized arguments/results suitable for the transcript. Credentials never enter records. The runner validates response choice/evidence as before. Duplicate submissions for a decision must not apply twice, and stale/cross-decision access must fail.
 
+Canonical evidence entries are `{name, decisionId, arguments, result}`, with `result: {ok: boolean, data?: JSON, error?: string}`. Only `ok: true` satisfies successful-call requirements. Result data may be a bounded sanitized summary rather than a duplicate of full state. Limit evidence to 64 records and 32768 serialized UTF-8 bytes; reject overflow, do not silently drop required calls. In per-player endpoint mode require successful `getGameState` and `getOptions` before `makeMove`, and `getScratchpad` before `updateScratchpad` for reflection. All required records belong to the active decision. Submitted choice/message (missing tool message means empty string) or notes must match bridge output. Native tool implementations enforce these rules independently of transcript validation.
+
+Container contract: server working directory `/app/packages/agent`, command `node dist/server.mjs`, port 4191. Set `PLAYER_DATA_DIR=/data/player` and `FLUE_DB_PATH=/data/flue.db` on a private per-player `/data` volume. CLI from repository/image root: `node packages/agent/src/player-cli.ts state|options|act|scratchpad|reflect`. Agent runtime images include the CLI's needed source/imports but not other packages' source or authoritative game files.
+
 ## Player tools and CLI
 
 The agent package owns the injected tool implementations and a small CLI over the same scoped JSON decision files. No new package is required solely for the CLI.

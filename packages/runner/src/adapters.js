@@ -71,7 +71,9 @@ export class HTTPAdapter {
 
 export function configuredAdapter(env=process.env) {
   if(!env.MODEL_ENDPOINT)throw Error('Configure MODEL_ENDPOINT to run model players. Baseline runs are separate.');
-  return new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||'',model:env.FLUE_MODEL||env.MODEL_NAME||'',protocol:env.MODEL_PROTOCOL||'gateway'});
+  const protocol=env.MODEL_PROTOCOL||'gateway';
+  const model=protocol==='flue'?(env.FLUE_MODEL||env.MODEL_NAME||''):(env.MODEL_NAME||'');
+  return new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||'',model,protocol});
 }
 
 /** Decode operator-owned routing once; partial local bindings never fall back. */
@@ -99,7 +101,7 @@ export function configuredPlayers(env=process.env) {
   return {adapter,adapters};
 }
 function parsePlayerMap(raw,complete,label) {
-  if(raw===undefined&&!complete)return {};
+  if(!complete&&(raw===undefined||(typeof raw==='string'&&!raw.trim())))return {};
   let value;
   try {value=JSON.parse(raw);}catch {throw Error(`Invalid ${label} JSON`);}
   if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(id=>!PLAYER_IDS.includes(id))||(complete&&PLAYER_IDS.some(id=>!Object.hasOwn(value,id))))throw Error(`${label} must map ${complete?"all five":"known"} players`);

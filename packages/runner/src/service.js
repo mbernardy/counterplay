@@ -33,7 +33,7 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
       if(url.pathname.startsWith('/api/')) {
         if(!authorized(req,env.RUNNER_TOKEN))return send(res,401,{error:'Runner token required'});
         if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`&&req.headers.origin!==`https://${req.headers.host}`)return send(res,403,{error:'Cross-origin requests are not allowed'});
-        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT||env.PLAYER_ENDPOINTS!==undefined,researchConfigured:!!env.MODEL_ENDPOINT&&env.MODEL_PROTOCOL!=='flue',model:env.FLUE_MODEL||env.MODEL_NAME||null,busy:!!active||starting,researching});
+        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT||env.PLAYER_ENDPOINTS!==undefined,researchConfigured:!!env.MODEL_ENDPOINT&&env.MODEL_PROTOCOL!=='flue',model:(env.PLAYER_ENDPOINTS!==undefined||env.MODEL_PROTOCOL==='flue'?env.FLUE_MODEL||env.MODEL_NAME:env.MODEL_NAME)||null,busy:!!active||starting,researching});
         if(url.pathname==='/api/players'&&req.method==='GET')return send(res,200,await loadPlayers(store,{},url.searchParams.get('mode')==='baseline'?'baseline-roster':'roster'));
         if(url.pathname==='/api/runs'&&req.method==='GET')return send(res,200,(await store.list('summaries')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
         if(url.pathname==='/api/runs'&&req.method==='POST') {

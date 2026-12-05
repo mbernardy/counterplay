@@ -5,7 +5,7 @@ import { mkdtemp,rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getGameState,allocate } from '@counterplay/game';
-import { configuredPlayers,BaselineAdapter } from '../src/adapters.js';
+import { configuredAdapter,configuredPlayers,BaselineAdapter } from '../src/adapters.js';
 import { Session,loadPlayers,PLAYER_IDS,nextDecision } from '../src/session.js';
 import { Store } from '../src/store.js';
 import { validateToolCalls } from '../src/evidence.js';
@@ -59,6 +59,33 @@ test('five bindings route URL, private token and model overrides without fallbac
   assert.throws(()=>configuredPlayers({...env,PLAYER_MODELS:'{"unknown":"x"}'}));
   const legacy=configuredPlayers({MODEL_ENDPOINT:'http://legacy.invalid',MODEL_PROTOCOL:'flue',FLUE_MODEL:'legacy',PLAYER_MODELS:'{"h0":"override"}'});
   assert.equal(legacy.adapter.model,'legacy');assert.equal(legacy.adapters.h0.model,'override');
+});
+
+test('blank optional player models preserve defaults without weakening endpoint validation',()=>{
+  const endpoints=JSON.stringify(Object.fromEntries(PLAYER_IDS.map(id=>[id,{url:`http://${id}.invalid/decide`,token:`secret-${id}`}])));
+  for(const PLAYER_MODELS of ['', ' \t\n ']) {
+    const env={PLAYER_MODELS,MODEL_ENDPOINT:'http://legacy.invalid',MODEL_NAME:'legacy-model',FLUE_MODEL:'flue-model'};
+    const legacy=configuredPlayers(env);
+    assert.equal(legacy.adapter.model,'legacy-model');
+    assert.deepEqual(legacy.adapters,{});
+    const local=configuredPlayers({...env,PLAYER_ENDPOINTS:endpoints});
+    assert.equal(local.adapter,null);
+    assert.deepEqual(Object.keys(local.adapters),PLAYER_IDS);
+    for(const id of PLAYER_IDS)assert.equal(local.adapters[id].model,'flue-model');
+    for(const PLAYER_ENDPOINTS of ['', ' \t\n ', '{}'])assert.throws(()=>configuredPlayers({...env,PLAYER_ENDPOINTS}));
+  }
+});
+
+test('Flue model precedence does not replace Responses or gateway model names',()=>{
+  const env={MODEL_ENDPOINT:'http://model.invalid',MODEL_NAME:'protocol-model',FLUE_MODEL:'vercel-ai-gateway/vendor/flue-model'};
+  for(const MODEL_PROTOCOL of ['responses','gateway',undefined]) {
+    assert.equal(configuredAdapter({...env,MODEL_PROTOCOL}).model,'protocol-model');
+    const players=configuredPlayers({...env,MODEL_PROTOCOL,PLAYER_MODELS:'{"h0":"override"}'});
+    assert.equal(players.adapter.model,'protocol-model');
+    assert.equal(players.adapters.h0.model,'override');
+  }
+  assert.equal(configuredAdapter({...env,MODEL_PROTOCOL:'flue'}).model,env.FLUE_MODEL);
+  assert.equal(configuredAdapter({...env,MODEL_PROTOCOL:'flue',FLUE_MODEL:''}).model,'protocol-model');
 });
 
 test('tool evidence rejects stale, failed, unordered, conflicting and oversized submissions',()=>{

@@ -1,0 +1,113 @@
+# META V0
+
+A tactical campaign engine, containerized player runner and browser viewer. The project brief lives in [Linear](https://linear.app/mbernard/document/meta-project-a226be3c2198); implementation work is tracked in [META V0](https://linear.app/mbernard/project/meta-v0-e884bb5ec9d1).
+
+## Run
+
+For the hosted runner and its viewer:
+
+```sh
+docker compose up --build -d
+# http://127.0.0.1:4180
+docker compose logs -f runner
+```
+
+Runs, replay frames, decision transcripts, reports and player scratchpads live on the `runner-data` volume. Recreating the container preserves them. `docker compose down -v` deletes them. One runner owns a storage volume; use separate volumes for independent deployments. A restart marks unfinished runs interrupted; it does not retry a potentially billed model request or silently resume it.
+
+The same service runs without Docker on Node 22 or later:
+
+```sh
+npm start
+# http://127.0.0.1:4180
+```
+
+The standalone manual sandbox still works with no model endpoint or package installation:
+
+```sh
+npm run dev
+# http://127.0.0.1:4173
+npm test
+```
+
+Use `PORT=4174 npm run dev` if the default port is occupied. The server binds to loopback only. Google Fonts are optional; local font fallbacks work offline.
+
+## Model connections
+
+Copy `.env.example` to `.env` for Compose and configure a provider. Credentials are runtime environment variables, never part of the image or browser. The service does not silently substitute a scripted player for a failed model.
+
+For OpenAI's [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create), set `MODEL_PROTOCOL=responses`, `MODEL_ENDPOINT=https://api.openai.com/v1/responses`, `MODEL_NAME` to the model you intend to test, and `MODEL_API_KEY`. Requests use structured JSON outputs, `store: false`, and no execution or browsing tools. There is no default model or bundled credential.
+
+For any other harness, set `MODEL_PROTOCOL=gateway` and point `MODEL_ENDPOINT` at its HTTP adapter. The runner POSTs a JSON request containing `task`, the player's identity/persona/notes, scoped `observation`, `observedEvents`, city-scoped `messages`, and `options`. Action, allocation and travel responses return `{"choice":0,"message":""}`. The index refers to a runner-authored option; a model cannot choose another player's unit or inject an action. Reflection returns `{"notes":[{"text":"...","evidence":[12]}]}`. Evidence IDs must be events that player observed in this run. `MODEL_API_KEY` supplies an optional bearer token to the gateway.
+
+`PLAYER_MODELS` optionally supplies per-player model overrides, e.g. a JSON object keyed by `h0`, `h1`, `h2`, `h3`, `infected`. Persona and model configuration remain separate. The gateway receives the player identity and can route to different harnesses itself; the in-process `Session` also accepts per-player adapters.
+
+The runner enforces a decision limit, request timeouts, bounded retries, and cancellation. Errors create a failed run with its transcript; they do not award a winner. It schedules human decisions individually and infected decisions per unit, interleaving cities by turn. Humans can message active teammates in their city. Travel choices are collected privately before the next stage begins.
+
+Human scratchpads have a 1,500-character budget; agent scratchpads have 6,000. Notes require observed-event references, including for dead players. This enforces provenance and bounds, not semantic truth: a model could still misinterpret a cited event. Qualitative vs analytical behavior is instructed through the persona, not proven by the character limit. Memories are committed as one roster snapshot after all reflections succeed. Baseline tests and model experiments have separate rosters.
+
+## Hosting
+
+The container listens on `0.0.0.0:4180`; Compose publishes it to localhost. Set `RUNNER_TOKEN` before exposing it remotely, put TLS at your host/proxy, and mount persistent storage at `DATA_DIR` (default `/data` in the image). The API and replay UI are operator surfaces with omniscient access. Do not give their token to players. Players receive only outgoing model requests; they do not receive an operator API or filesystem tool. The container runs as a non-root user with a read-only root filesystem in Compose. `/healthz` is the health check. `HOST`, `PORT` and `DATA_DIR` are configurable.
+
+This is a single-worker service, not a multi-tenant scheduler. Only one campaign runs at a time against a roster, avoiding concurrent memory updates. Deploy independent containers and volumes for independent experiments. Graceful shutdown cancels the active request and saves its status.
+
+## Research and replay
+
+The runner viewer lists stored campaigns, shows live state, and replays every captured frame. Each frame supports spectator, infected and individual human perspectives. Research evidence buttons jump to the frame containing the cited event. Export full run includes all decision inputs/outputs, observations, messages, models, player histories and frames; treat exports as omniscient research artifacts.
+
+Every run gets a deterministic evidence summary. Model analysis is an explicit separate operation using the configured endpoint; a gateway returns `{"findings":[{"title":"...","text":"...","evidence":[12]}]}`. It receives the full run, validates references, and writes only a report. Neither report path writes scratchpads. These are anecdotal, single-run findings; longitudinal experiments and robust exploit detection remain future work.
+
+## Play
+
+1. Allocate three additional runners across the starting cities and lock deployment.
+2. Select a human on the grid. Choose Move and click a highlighted tile. Each unit can move three orthogonal spaces and take one action per turn, in either order.
+3. Choose Shoot or Melee and click an enemy, or heal, collect supplies, or extract from the bottom row. End the side's turn when ready; this forfeits unused actions for that side.
+4. Play the infected manually, or use Step demo to let the scripted controller play the current side. Watch demo advances automatically, including allocation and travel.
+5. Switch cities to play their matches. Once every city resolves, choose each survivor's next destination. Longer routes delay their arrival. Get the immune human to the western hospital to win.
+
+The view selector offers omniscient spectator inspection, infected visibility in any city, or one human's shared city visibility. Human views cannot switch cities; dead, extracted and traveling humans have no live observation. Spectator mode can control either side. This is a local playtesting UI, not a secure multiplayer client.
+
+In the manual sandbox, Export run downloads versioned events, the seed, rules, outcome and controller metadata as JSON. Refreshing that sandbox starts a new campaign. Use the runner viewer for durable runs and replay; unfinished runs are not resumable yet.
+
+## Provisional V0 rules
+
+- Four human characters, one shared class; one immune identity fixed for the campaign.
+- Miami / Atlanta → Houston / Denver → San Francisco, with fixed 10×10 maps. All maps are oriented with entry at the top and exit at the bottom; the campaign moves west geographically.
+- Humans have 10 HP, four rounds of ammo and a medkit. Melee deals 2 damage; shots deal 3 at range 5. A medkit restores 5 HP. Ammo caches grant three rounds. Walls block movement and line of sight; diagonals do not cut corners. Static terrain is known to everyone.
+- Each city starts with a runner (4 HP) and sentry (3 HP). Three additional runners are allocated per stage. Placement is fixed in this first pass; sentries cannot move or attack.
+- Infected receive an initial deployment briefing before allocation, without immunity or late-arrival information. Afterward observations come only from their units' sight. Humans share sight within their own city.
+- Stages resolve before travel to the next stage. City matches can be advanced independently in the local viewer. Route delays of +3 mean arrival at the beginning of turn 4. Health, ammo and medkits persist within the campaign.
+- On turn 21, remaining humans abandon that city alive, ending their participation. Other city matches continue. If the immune human abandons, the campaign ends without a winner when that stage resolves. This handles the gap between “kill the immune” and “reach the hospital” without awarding an unearned win.
+- Death of the immune human immediately wins for infected. Extraction at the western hospital immediately wins for humans. New campaigns reset characters.
+
+These values and cuts are implementation choices for playtesting, not replacements for the broader design document.
+
+## Code
+
+- `src/game.js`: UI-independent state, rules, campaign transitions and scoped observations. `getGameState(game, humanId)` binds a human to their city; `getGameState(game, 'infected', cityName)` accepts a city. Observation objects do not grant mutation access to live units.
+- `src/demo.js`: deterministic scripted controller for exercising a whole campaign. Not a model or a research subject; it uses engine reachability to choose moves.
+- `src/app.js`, `src/style.css`: browser controls and state viewer.
+- `runner/session.js`: identity-bound scheduling, transcripts, messages and memory validation.
+- `runner/adapters.js`: observation-only baseline, generic HTTP gateway and Responses adapter.
+- `runner/store.js`: atomic JSON storage on a mounted volume.
+- `runner/service.js`: operator API and runner lifecycle.
+- `runner/research.js`: independent evidence summaries and model research.
+- `src/lab.js`, `src/lab.css`: live runner viewer, replay and persistent notes.
+- `server.mjs`: minimal static preview server using Node built-ins.
+- `test/game.test.js`: rule, visibility, campaign and deterministic-run tests.
+
+## Next
+
+Real-provider playtests require a configured model and credentials. The HTTP adapters are covered by local fixture endpoints; baseline campaigns validate plumbing, not model quality. The game still needs actual playtesting and balance work.
+
+Deferred: additional classes, manual infected placement, cover bonuses, noise, equipment trading, corpse looting, procedural maps, persistent character progression, mid-run resume and multi-run research comparisons.
+
+## Flue + Vercel AI Gateway
+
+The first model player is implemented in [flue/src/agents/game-player.ts](flue/src/agents/game-player.ts), using **Opus 5.5**. Follow [the Flue setup](flue/README.md) to supply your Gateway key and start both containers. The existing replay UI works with these model runs.
+
+```sh
+docker compose -f compose.yaml -f compose.flue.yaml up --build -d
+```
+
+Each player gets a durable Flue conversation per campaign. The game runner remains authoritative over visibility, legal actions and persistent notes.

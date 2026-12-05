@@ -1,0 +1,25 @@
+services:
+  runner:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:4180:4180"
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      MODEL_ENDPOINT: ${MODEL_ENDPOINT:-}
+      MODEL_PROTOCOL: ${MODEL_PROTOCOL:-gateway}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      PLAYER_MODELS: ${PLAYER_MODELS:-}
+    volumes:
+      - runner-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+volumes:
+  runner-data:

@@ -1,0 +1,28 @@
+services:
+  runner:
+    environment:
+      MODEL_ENDPOINT: http://flue:4191/decide
+      MODEL_PROTOCOL: flue
+      MODEL_NAME: ${FLUE_MODEL:-vercel-ai-gateway/anthropic/claude-opus-5.5}
+      MODEL_API_KEY: ${FLUE_RUNNER_TOKEN:?Set FLUE_RUNNER_TOKEN in .env}
+    depends_on:
+      flue:
+        condition: service_healthy
+  flue:
+    build: ./flue
+    init: true
+    environment:
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      FLUE_RUNNER_TOKEN: ${FLUE_RUNNER_TOKEN:?Set FLUE_RUNNER_TOKEN in .env}
+      FLUE_MODEL: ${FLUE_MODEL:-vercel-ai-gateway/anthropic/claude-opus-5.5}
+    volumes:
+      - flue-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  flue-data:

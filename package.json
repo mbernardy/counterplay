@@ -1,0 +1,8 @@
+{
+  "name": "meta-tactics",
+  "version": "0.0.2",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node server.mjs", "start": "node runner/service.js", "runner": "node runner/service.js", "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" }
+}

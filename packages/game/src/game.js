@@ -1,4 +1,4 @@
-export const VERSION = '0.0.2';
+export const VERSION = '0.0.3';
 export const RULES = { size: 10, turnLimit: 20, reinforcementBudget: 3, humanHP: 10, runnerHP: 4, sentryHP: 3, move: 3, vision: 5, shotRange: 5, shotDamage: 3, meleeDamage: 2 };
 export const STAGES = [['Miami', 'Atlanta'], ['Houston', 'Denver'], ['San Francisco']];
 export const ROUTES = { Miami: { Houston: 0, Denver: 3 }, Atlanta: { Houston: 2, Denver: 0 }, Houston: { 'San Francisco': 2 }, Denver: { 'San Francisco': 0 } };
@@ -7,6 +7,17 @@ export const key = (x, y) => `${x},${y}`;
 export const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const active = u => u.status === 'active' && u.hp > 0;
 const inside = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < 10 && y < 10;
+
+/** Public objectives depend on the recorded rules version, never unit visibility. */
+export function exitTiles({version,stage}) {
+  const legacy=version===undefined||['0.0.1','0.0.2'].includes(version);
+  return (stage===2&&!legacy?[4,5]:Array.from({length:RULES.size},(_,x)=>x)).map(x=>({x,y:RULES.size-1}));
+}
+
+/** Shared extraction predicate for engine, controllers and versioned replay maps. */
+export function isExit(state,position) {
+  return exitTiles(state).some(p=>p.x===position.x&&p.y===position.y);
+}
 
 export function makeCity(name, stage) {
   const variant = STAGES.flat().indexOf(name) % 2;
@@ -85,7 +96,7 @@ export function getGameState(g, actor, cityName) {
   // Deployment is a one-time briefing, not ongoing omniscient sight.
   const initialDeployment=(side==='infected'&&g.phase==='allocation')?g.units.filter(u=>u.city===city.name&&u.side==='humans'&&active(u)).map(u=>({id:u.id,name:u.name,x:u.x,y:u.y})):undefined;
   const immune=g.units.find(u=>u.immune);
-  return { version:g.version,stage:g.stage,phase:g.phase,city:cityView,initialDeployment,...(side==='humans'?{immunePlayer:{id:immune.id,name:immune.name}}:{}),units,visible:[...seen],events:g.events.filter(e=>e.city===city.name && (side==='spectator'||e.audience.includes(actor)||e.audience.includes(side))).map(e=>({...e,text:e.views?.[actor]||e.text,audience:undefined,views:undefined})) };
+  return { version:g.version,stage:g.stage,phase:g.phase,city:cityView,exits:exitTiles(g),initialDeployment,...(side==='humans'?{immunePlayer:{id:immune.id,name:immune.name}}:{}),units,visible:[...seen],events:g.events.filter(e=>e.city===city.name && (side==='spectator'||e.audience.includes(actor)||e.audience.includes(side))).map(e=>({...e,text:e.views?.[actor]||e.text,audience:undefined,views:undefined})) };
 }
 
 function record(g,city,text,audience=['spectator'],views={}) {
@@ -160,7 +171,7 @@ export function act(g,id,action) {
         if(!seesDestination)views[id]=`${u.name} moved out of sight.`;
       }
     }
-    record(g,u.city,`${u.name} moved to ${u.x+1},${u.y+1}.`,audience,views);
+    record(g,u.city,`${u.name} moved to ${u.x},${u.y}.`,audience,views);
     return;
   }
   if(u.acted) throw Error('This unit has already acted');
@@ -196,7 +207,7 @@ export function act(g,id,action) {
     if(supply.type==='ammo')u.ammo+=3;else u.medkits++;
     u.acted=true;record(g,u.city,`${u.name} collected ${supply.type}.`,witnesses(g,u.city,[u]));
   } else if(action.type==='extract') {
-    if(u.side!=='humans'||u.y!==9) throw Error('Reach the southern exit first');
+    if(u.side!=='humans'||!isExit(g,u)) throw Error('Reach the southern exit first');
     const audience=witnesses(g,u.city,[u]);
     u.status='extracted';u.acted=true;
     record(g,u.city,`${u.name} reached ${g.stage===2?'the hospital':'the exit'}.`,audience);

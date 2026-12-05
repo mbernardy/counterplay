@@ -1,4 +1,4 @@
-import { getGameState, key } from '@counterplay/game';
+import { getGameState, isExit, key } from '@counterplay/game';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selected=null,current=null,config={},loading=false,selectionVersion=0,token=sessionStorage.getItem('meta-runner-token')||'';
 async function api(path,options={}) {
@@ -47,10 +47,10 @@ function renderBoard() {
   catch {$('board').innerHTML='';$('events').innerHTML='';$('view-status').textContent='This player is not observing a city at this frame.';return;}
   $('city').disabled=actor.startsWith('h');$('city').value=view.city.name;
   const visible=new Set(view.visible);
-  $('view-status').textContent=`${view.city.name} · turn ${view.city.turn} · ${view.city.phase} · ${view.city.status}${actor==='spectator'?' · omniscient research view':''}`;
+  $('view-status').textContent=`v${g.version} · ${view.city.name} · x,y 0–9 · turn ${view.city.turn} · ${view.city.phase} · ${view.city.status}${actor==='spectator'?' · omniscient research view':''}`;
   $('board').innerHTML=Array.from({length:100},(_,i)=>{
     const x=i%10,y=Math.floor(i/10),k=key(x,y),u=view.units.find(u=>u.x===x&&u.y===y),wall=view.city.walls.includes(k),s=view.city.supplies.find(s=>s.x===x&&s.y===y);
-    return `<div class="tile ${wall?'wall':''} ${visible.has(k)?'':'fog'} ${y===9?'exit':''}" title="${String.fromCharCode(65+x)}${y+1}${u?' '+esc(u.name)+' '+u.hp+' HP':''}">${wall?'<span class="building"></span>':''}${s?`<span class="supply">${s.type==='ammo'?'▤':'✚'}</span>`:''}${u?`<span class="token ${u.side} ${u.kind==='sentry'?'sentry':''}">${u.side==='humans'?u.name[0]:u.kind==='sentry'?'◇':'×'}${u.immune?'<i>✦</i>':''}</span><span class="hp-track"><span style="width:${u.hp/u.maxHP*100}%"></span></span>`:y===9?'<span class="exit-mark">↓</span>':''}</div>`;
+    return `<div class="tile ${wall?'wall':''} ${visible.has(k)?'':'fog'} ${isExit(g,{x,y})?'exit':''}" title="${x},${y}${u?' '+esc(u.name)+' '+u.hp+' HP':''}">${wall?'<span class="building"></span>':''}${s?`<span class="supply">${s.type==='ammo'?'▤':'✚'}</span>`:''}${u?`<span class="token ${u.side} ${u.kind==='sentry'?'sentry':''}">${u.side==='humans'?u.name[0]:u.kind==='sentry'?'◇':'×'}${u.immune?'<i>✦</i>':''}</span><span class="hp-track"><span style="width:${u.hp/u.maxHP*100}%"></span></span>`:isExit(g,{x,y})?'<span class="exit-mark">↓</span>':''}</div>`;
   }).join('');
   $('events').innerHTML=view.events.slice(-8).reverse().map(e=>`<div class="event"><span>T${e.turn}</span><p>${esc(e.text)}</p><small>#${e.id}</small></div>`).join('');
 }

@@ -37,7 +37,9 @@ Health checks verify the service; `inferenceConfigured` reports whether a key is
 
 The authenticated bridge opens a private decision and dispatches a trusted identity signal to Flue. The agent must call `getGameState` and `getOptions` before `makeMove`, or `getScratchpad` before `updateScratchpad`. Submission ends the model turn. `/decide` returns only the committed `{choice,message}` or `{notes}`, with bounded `{name,decisionId,arguments,result}` evidence. Final text alone fails. Reflection tools expose only this player's notes and observed event IDs; the runner validates and persists notes for the next campaign.
 
-The source CLI uses those same operations against the active private decision. From `/app` in the runtime image:
+`getOptions` returns `{decisionId,task,options:[{choice,option}]}` with only the offered legal option payloads. Select by `option` and copy its exact zero-based `choice` field into `makeMove`; never count array positions or reuse numbers from previous decisions. Numbers are decision-local, and invalid indices fail closed. Explicit choices reduce counting ambiguity but do not prevent every model selection error. Trusted request options, committed `{choice,message}` replies and canonical evidence are unchanged; existing versioned requests remain accepted and saved decisions are not rewritten.
+
+The source CLI uses those same operations against the active private decision. In the example, use `0` only if the desired entry returned by `options` has `choice: 0`. From `/app` in the runtime image:
 
 ```sh
 node packages/agent/src/player-cli.ts state

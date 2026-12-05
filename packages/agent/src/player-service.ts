@@ -70,7 +70,10 @@ function execute(record: DecisionRecord, command: PlayerCommand): { record: Deci
       break;
     }
     case 'getOptions':
-      value = { task: request.task, options: request.options };
+      value = {
+        decisionId: request.decisionId, task: request.task,
+        options: request.options.map((option, choice) => ({ choice, option })),
+      };
       summary = { count: request.options.length };
       break;
     case 'getScratchpad':

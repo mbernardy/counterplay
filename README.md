@@ -128,6 +128,8 @@ Deferred: additional classes, manual infected placement, cover bonuses, noise, e
 
 ## Flue + Vercel AI Gateway
 
+For a complete local campaign with five isolated players, use [the local campaign launcher](docs/local-campaign-usage.md): `bun run local:campaign -- --port 4280`. It builds a separate Compose project, runs a paid Opus 5.5 campaign with finite budgets, verifies tools and persisted scratchpads, and saves inspectable reports. The older single-agent setup below remains supported.
+
 The first model player is implemented in [packages/agent/src/agents/game-player.ts](packages/agent/src/agents/game-player.ts), using **Opus 5.5**. Follow [the Flue setup](packages/agent/README.md) to supply your Gateway key and start both containers. The existing replay UI works with these model runs.
 
 ```sh

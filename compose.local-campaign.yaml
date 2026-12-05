@@ -1,0 +1,88 @@
+# Standalone acceptance stack; never combine with compose.yaml.
+x-player: &player
+  build:
+    context: .
+    target: agent
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment: &player-env
+    AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:?Gateway key required}
+    FLUE_MODEL: ${FLUE_MODEL:-vercel-ai-gateway/anthropic/claude-opus-5.5}
+    PLAYER_DATA_DIR: /data/player
+    FLUE_DB_PATH: /data/flue.db
+services:
+  runner:
+    build:
+      context: .
+      target: runner
+    init: true
+    ports: ["127.0.0.1:${LOCAL_CAMPAIGN_PORT:?Use the local-campaign launcher}:4180"]
+    environment:
+      RUNNER_TOKEN: ${LOCAL_OPERATOR_TOKEN:?Use the local-campaign launcher}
+      PLAYER_ENDPOINTS: ${LOCAL_PLAYER_ENDPOINTS:?Use the local-campaign launcher}
+      MODEL_PROTOCOL: flue
+      MODEL_NAME: ${FLUE_MODEL:-vercel-ai-gateway/anthropic/claude-opus-5.5}
+      PLAYER_MODELS: ${PLAYER_MODELS:-}
+    volumes: [campaign-runner:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 20s
+    depends_on:
+      player-h0:
+        condition: service_healthy
+      player-h1:
+        condition: service_healthy
+      player-h2:
+        condition: service_healthy
+      player-h3:
+        condition: service_healthy
+      player-infected:
+        condition: service_healthy
+  player-h0:
+    <<: *player
+    environment:
+      <<: *player-env
+      PLAYER_ID: h0
+      FLUE_RUNNER_TOKEN: ${LOCAL_TOKEN_H0:?Use the local-campaign launcher}
+    volumes: [campaign-h0:/data]
+  player-h1:
+    <<: *player
+    environment:
+      <<: *player-env
+      PLAYER_ID: h1
+      FLUE_RUNNER_TOKEN: ${LOCAL_TOKEN_H1:?Use the local-campaign launcher}
+    volumes: [campaign-h1:/data]
+  player-h2:
+    <<: *player
+    environment:
+      <<: *player-env
+      PLAYER_ID: h2
+      FLUE_RUNNER_TOKEN: ${LOCAL_TOKEN_H2:?Use the local-campaign launcher}
+    volumes: [campaign-h2:/data]
+  player-h3:
+    <<: *player
+    environment:
+      <<: *player-env
+      PLAYER_ID: h3
+      FLUE_RUNNER_TOKEN: ${LOCAL_TOKEN_H3:?Use the local-campaign launcher}
+    volumes: [campaign-h3:/data]
+  player-infected:
+    <<: *player
+    environment:
+      <<: *player-env
+      PLAYER_ID: infected
+      FLUE_RUNNER_TOKEN: ${LOCAL_TOKEN_INFECTED:?Use the local-campaign launcher}
+    volumes: [campaign-infected:/data]
+volumes:
+  campaign-runner:
+  campaign-h0:
+  campaign-h1:
+  campaign-h2:
+  campaign-h3:
+  campaign-infected:
+

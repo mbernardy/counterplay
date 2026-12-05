@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import * as v from 'valibot';
-import { parseDecisionRequest } from '../src/protocol.ts';
+import { JsonSchema, MoveSchema, parseDecisionRequest } from '../src/protocol.ts';
 import type { DecisionRequest } from '../src/protocol.ts';
 import { PlayerRepositoryLive, PlayerRepositoryTest, requestIdentity } from '../src/player-store.ts';
 import { PlayerService, PlayerServiceLive } from '../src/player-service.ts';
@@ -33,6 +33,58 @@ const readOptions: PlayerCommand = { name: 'getOptions', arguments: {} };
 const move: PlayerCommand = { name: 'makeMove', arguments: { choice: 0, message: '' } };
 const scratchpad: PlayerCommand = { name: 'getScratchpad', arguments: {} };
 const reflection: PlayerCommand = { name: 'updateScratchpad', arguments: { notes: [{ text: 'Wait when blocked', evidence: [1] }] } };
+
+const OfferedOptionsSchema = v.strictObject({
+  decisionId: v.string(), task: v.string(),
+  options: v.array(v.strictObject({ choice: v.number(), option: JsonSchema })),
+});
+
+for (const task of ['action', 'allocate', 'travel'] as const) {
+  test(`${task}: explicit choices preserve and select exact first, middle and last offered payloads`, async t => {
+    const runtime = ManagedRuntime.make(PlayerServiceLive.pipe(Layer.provide(PlayerRepositoryTest('h0'))));
+    t.after(() => runtime.dispose());
+    const options = Array.from({ length: 17 }, (_, index) => task === 'action'
+      ? { action: 'move', target: `tile-${index}` }
+      : task === 'allocate'
+        ? { allocation: { west: index, east: 16 - index }, units: [`unit-${index}`] }
+        : { destination: `city-${index}`, route: ['west', `city-${index}`] });
+    for (const target of [0, 8, 14, 16]) {
+      const input = request({ decisionId: `${task}-${target}`, task, options });
+      const before = structuredClone(input);
+      const bound = requestIdentity(input);
+      await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: input })));
+      const call = (command: PlayerCommand) => runtime.runPromise(Effect.flatMap(PlayerService, s => s.execute({ identity: bound, command })));
+      await call(readState);
+      const offered = v.parse(OfferedOptionsSchema, await call(readOptions));
+      assert.equal(offered.decisionId, input.decisionId);
+      assert.equal(offered.task, task);
+      assert.equal(offered.options.length, 17);
+      assert.deepEqual(offered.options.map(entry => entry.option), before.options);
+      const selected = offered.options.find(entry => JSON.stringify(entry.option) === JSON.stringify(before.options[target]));
+      assert.ok(selected);
+      assert.equal(selected.choice, target);
+      for (const choice of [-1, 0.5, 17]) {
+        await assert.rejects(call({ name: 'makeMove', arguments: { choice, message: '' } }), /Invalid/);
+      }
+      await assert.rejects(runtime.runPromise(Effect.flatMap(PlayerService, s => s.result({ identity: bound }))), /No tool submission/);
+      const committed = v.parse(MoveSchema, await call({ name: 'makeMove', arguments: { choice: selected.choice, message: '' } }));
+      assert.deepEqual(input.options[committed.choice], selected.option);
+      assert.deepEqual(input, before);
+      const saved = await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: input })));
+      assert.deepEqual(saved.request, before);
+      assert.deepEqual(saved.toolCalls[1], {
+        name: 'getOptions', decisionId: input.decisionId, arguments: {}, result: { ok: true, data: { count: 17 } },
+      });
+      const next = request({ decisionId: `${task}-${target}-next`, task, options: [{ action: 'wait' }] });
+      await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: next })));
+      await assert.rejects(call({ name: 'makeMove', arguments: committed }), /no longer active/);
+      const pending = await runtime.runPromise(Effect.flatMap(PlayerService, s => s.begin({ request: next })));
+      assert.equal(pending.response, undefined);
+      assert.deepEqual(pending.toolCalls, []);
+      await runtime.runPromise(Effect.flatMap(PlayerService, s => s.close({ identity: requestIdentity(next) })));
+    }
+  });
+}
 
 for (const adapter of ['memory', 'files'] as const) {
   test(`${adapter}: scoped lifecycle, atomic duplicate handling, and stale decision rejection`, async t => {
@@ -110,7 +162,11 @@ test('native Flue definitions execute the service and commit without final JSON'
   const context = { toolCallId: 'test-tool', log };
   await assert.rejects(runtime.runPromise(Effect.flatMap(PlayerService, s => s.result({ identity }))), /final text alone/);
   await definitions[0].run({ ...context, data: v.parse(definitions[0].input, {}) });
-  await definitions[1].run({ ...context, data: v.parse(definitions[1].input, {}) });
+  const options = await definitions[1].run({ ...context, data: v.parse(definitions[1].input, {}) });
+  assert.deepEqual(options.output, {
+    decisionId: fixture.decisionId, task: fixture.task,
+    options: [{ choice: 0, option: { action: 'wait' } }, { choice: 1, option: { action: 'move' } }],
+  });
   const submission = await definitions[2].run({ ...context, data: v.parse(definitions[2].input, { choice: 0 }) });
   assert.equal(submission.terminate, true);
   assert.deepEqual(submission.output, { choice: 0, message: '' });
@@ -167,7 +223,9 @@ test('private file IO persists across processes and runnable source CLI shares a
     cwd: new URL('../../../', import.meta.url), env: { ...process.env, PLAYER_ID: 'h0', PLAYER_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe',
   }));
   assert.equal(cli('state').playerId, 'h0');
-  assert.equal(cli('options').options.length, 2);
+  const native = playerTools(command => Effect.runPromise(Effect.flatMap(PlayerService, s => s.execute({ identity, command })).pipe(Effect.provide(layer))));
+  const nativeOptions = await native[1].run({ toolCallId: 'native-options', log: { info() {}, warn() {}, error() {} }, data: {} });
+  assert.deepEqual(cli('options'), nativeOptions.output);
   assert.equal(cli('scratchpad').notes.length, 1);
   assert.deepEqual(cli('act', '{"choice":0}'), { choice: 0, message: '' });
   assert.equal(cli('act', '{"choice":0}').duplicate, true);

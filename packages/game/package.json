@@ -1,0 +1,10 @@
+{
+  "name": "@counterplay/game",
+  "version": "0.0.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/game.js",
+    "./demo": "./src/demo.js"
+  }
+}

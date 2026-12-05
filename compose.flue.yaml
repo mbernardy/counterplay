@@ -9,7 +9,9 @@ services:
       flue:
         condition: service_healthy
   flue:
-    build: ./flue
+    build:
+      context: .
+      target: agent
     init: true
     environment:
       AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}

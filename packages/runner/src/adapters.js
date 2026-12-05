@@ -1,4 +1,4 @@
-import { distance } from '../src/game.js';
+import { distance } from '@counterplay/game';
 
 export const decisionSchema={type:'object',properties:{choice:{type:'integer'},message:{type:'string'}},required:['choice','message'],additionalProperties:false};
 export const memorySchema={type:'object',properties:{notes:{type:'array',items:{type:'object',properties:{text:{type:'string'},evidence:{type:'array',items:{type:'integer'}}},required:['text','evidence'],additionalProperties:false}}},required:['notes'],additionalProperties:false};

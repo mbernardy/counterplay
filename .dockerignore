@@ -4,3 +4,10 @@ data
 .env
 test
 *.log
+
+**/dist/
+**/node_modules/
+**/.env
+.vercel/
+**/data/
+**/.env.*

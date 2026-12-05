@@ -1,0 +1,12 @@
+{
+  "name": "@counterplay/runner",
+  "version": "0.0.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env src/service.js"
+  },
+  "dependencies": {
+    "@counterplay/game": "workspace:*"
+  }
+}

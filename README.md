@@ -1,4 +1,4 @@
-# META V0
+# Counterplay
 
 A tactical campaign engine, containerized player runner and browser viewer. The project brief lives in [Linear](https://linear.app/mbernard/document/meta-project-a226be3c2198); implementation work is tracked in [META V0](https://linear.app/mbernard/project/meta-v0-e884bb5ec9d1).
 
@@ -14,22 +14,24 @@ docker compose logs -f runner
 
 Runs, replay frames, decision transcripts, reports and player scratchpads live on the `runner-data` volume. Recreating the container preserves them. `docker compose down -v` deletes them. One runner owns a storage volume; use separate volumes for independent deployments. A restart marks unfinished runs interrupted; it does not retry a potentially billed model request or silently resume it.
 
-The same service runs without Docker on Node 22 or later:
+The same service runs without Docker on Node 24 or later:
 
 ```sh
-npm start
+bun install --frozen-lockfile
+bun run build
+bun run runner
 # http://127.0.0.1:4180
 ```
 
-The standalone manual sandbox still works with no model endpoint or package installation:
+The standalone manual sandbox still works with no model endpoint:
 
 ```sh
-npm run dev
+bun run dev
 # http://127.0.0.1:4173
-npm test
+bun run test
 ```
 
-Use `PORT=4174 npm run dev` if the default port is occupied. The server binds to loopback only. Google Fonts are optional; local font fallbacks work offline.
+Use `bun run dev --port 4174` if the default port is occupied. The server binds to loopback only. Google Fonts are optional; local font fallbacks work offline.
 
 ## Model connections
 
@@ -82,19 +84,26 @@ In the manual sandbox, Export run downloads versioned events, the seed, rules, o
 
 These values and cuts are implementation choices for playtesting, not replacements for the broader design document.
 
-## Code
+## Workspace
 
-- `src/game.js`: UI-independent state, rules, campaign transitions and scoped observations. `getGameState(game, humanId)` binds a human to their city; `getGameState(game, 'infected', cityName)` accepts a city. Observation objects do not grant mutation access to live units.
-- `src/demo.js`: deterministic scripted controller for exercising a whole campaign. Not a model or a research subject; it uses engine reachability to choose moves.
-- `src/app.js`, `src/style.css`: browser controls and state viewer.
-- `runner/session.js`: identity-bound scheduling, transcripts, messages and memory validation.
-- `runner/adapters.js`: observation-only baseline, generic HTTP gateway and Responses adapter.
-- `runner/store.js`: atomic JSON storage on a mounted volume.
-- `runner/service.js`: operator API and runner lifecycle.
-- `runner/research.js`: independent evidence summaries and model research.
-- `src/lab.js`, `src/lab.css`: live runner viewer, replay and persistent notes.
-- `server.mjs`: minimal static preview server using Node built-ins.
-- `test/game.test.js`: rule, visibility, campaign and deterministic-run tests.
+One Bun workspace and one root `bun.lock`. Run installs from the repo root; use `workspace:*` for internal dependencies.
+
+- `packages/game` (`@counterplay/game`): pure campaign rules, visibility and scripted demo; shared by the browser and runner.
+- `packages/runner` (`@counterplay/runner`): scheduling, observations, persistent notes, replay API and local file storage.
+- `packages/agent` (`@counterplay/agent`): Flue player service; owns its model conversation store.
+- `packages/web` (`@counterplay/web`): Vite UI with runner lab at `/` and standalone manual sandbox at `/sandbox/`.
+
+`bun run build` builds both deployable apps. `bun run check` checks the agent TypeScript. `bun run test` runs the game, runner and protocol tests with Node 24. Bun manages dependencies and workspace scripts; Flue runs on its supported Node target.
+
+## Vercel
+
+Import this GitHub repo into Vercel with **Root Directory `packages/web`**, framework **Vite**, and access to files outside the root directory enabled. The checked-in `vercel.json` specifies the frozen Bun install, build and `dist` output. Vercel detects Bun from the root lockfile.
+
+The manual sandbox is self-contained. The runner lab uses same-origin `/api/*` functions. Set server-only `RUNNER_URL` to the HTTPS origin of the deployed runner and configure `RUNNER_TOKEN` on that runner. Enter its token through the UI. The proxy forwards that operator credential; it never exposes inference keys or supplies a shared credential to anonymous visitors. Until a runner is configured, the lab reports that explicitly while the sandbox stays usable.
+
+**Backend deployment is not production-ready yet.** The local runner uses JSON files and the Flue service uses SQLite on Docker volumes. Vercel container instances do not provide persistent local storage. Before hosting campaigns there, migrate both stores to durable backing services and replace the in-process campaign loop with resumable jobs. Do not deploy the current loop as an ordinary HTTP function: it continues after the launch request returns and cannot safely survive instance termination. Keep container portability while implementing that Vercel execution path.
+
+References: [Vercel monorepos](https://vercel.com/docs/monorepos), [Vite](https://vercel.com/docs/frameworks/frontend/vite), [container deployment and persistence](https://vercel.com/kb/guide/docker-on-vercel-vs-render).
 
 ## Next
 
@@ -104,7 +113,7 @@ Deferred: additional classes, manual infected placement, cover bonuses, noise, e
 
 ## Flue + Vercel AI Gateway
 
-The first model player is implemented in [flue/src/agents/game-player.ts](flue/src/agents/game-player.ts), using **Opus 5.5**. Follow [the Flue setup](flue/README.md) to supply your Gateway key and start both containers. The existing replay UI works with these model runs.
+The first model player is implemented in [packages/agent/src/agents/game-player.ts](packages/agent/src/agents/game-player.ts), using **Opus 5.5**. Follow [the Flue setup](packages/agent/README.md) to supply your Gateway key and start both containers. The existing replay UI works with these model runs.
 
 ```sh
 docker compose -f compose.yaml -f compose.flue.yaml up --build -d

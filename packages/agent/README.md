@@ -1,4 +1,4 @@
-# META GamePlayer
+# Counterplay GamePlayer
 
 The first Flue agent, using Opus 5.5 through Vercel AI Gateway. Scaffolded with `@flue/cli init --target node --deploy`.
 
@@ -21,13 +21,15 @@ Open http://localhost:4180 and launch a model campaign. Flue is reachable only w
 From this directory:
 
 ```sh
-npm ci
+cd ../..
+bun install --frozen-lockfile
+cd packages/agent
 cp .env.example .env
 # Set AI_GATEWAY_API_KEY and FLUE_RUNNER_TOKEN in .env.
-npx flue run src/agents/game-player.ts --message "Introduce your role in META."
-npm run dev
+bunx flue run src/agents/game-player.ts --message "Introduce your role in META."
+bun run dev
 ```
 
-Checks: `npm run check:types`, `npm run build`, `node --test test/*.test.ts`.
+Checks: `bun run check:types`, `bun run build`, `node --test test/*.test.ts`.
 
 Health checks verify the service; `inferenceConfigured` reports whether a key is present, not whether it is valid. An actual model run is required to verify credentials and model access. The evidence-based research report remains available; model research is deliberately rejected by this player bridge so full-game observations cannot enter a player conversation.

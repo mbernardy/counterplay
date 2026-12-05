@@ -1,6 +1,8 @@
 services:
   runner:
-    build: .
+    build:
+      context: .
+      target: runner
     init: true
     ports:
       - "127.0.0.1:4180:4180"

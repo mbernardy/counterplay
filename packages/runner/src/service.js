@@ -7,7 +7,7 @@ import { Session, loadPlayers, PLAYER_IDS } from './session.js';
 import { BaselineAdapter, configuredAdapter, HTTPAdapter } from './adapters.js';
 import { analyzeRun, interpretRun } from './research.js';
 
-const root=new URL('../',import.meta.url);
+const root=new URL('../../web/dist/',import.meta.url);
 const send=(res,status,value)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));
 function authorized(req,token) {
   if(!token)return true;
@@ -84,10 +84,12 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
         return send(res,404,{error:'Unknown API route'});
       }
       if(req.method!=='GET')return send(res,405,{error:'Method not allowed'});
-      const path=url.pathname==='/'?'lab.html':url.pathname==='/sandbox'?'index.html':url.pathname.slice(1);
-      if(!['lab.html','index.html'].includes(path)&&!/^src\/[a-zA-Z0-9_-]+\.(js|css)$/.test(path))return send(res,404,{error:'Not found'});
-      const content=await readFile(new URL(path,root));
-      res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':'text/html','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(content);
+      const path=url.pathname==='/'?'index.html':['/sandbox','/sandbox/'].includes(url.pathname)?'sandbox/index.html':url.pathname.slice(1);
+      if(!['index.html','sandbox/index.html'].includes(path)&&!/^assets\/[a-zA-Z0-9_.-]+\.(js|css)$/.test(path))return send(res,404,{error:'Not found'});
+      try {
+        const content=await readFile(new URL(path,root));
+        res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':'text/html','X-Content-Type-Options':'nosniff'}).end(content);
+      } catch(error) {if(error.code==='ENOENT')return send(res,404,{error:'UI not built. Run bun run build, or use the Vite dev server.'});throw error;}
     }catch(error){send(res,400,{error:error.message});}
   });
   return {server,store,stop:async()=>{active?.cancel();await runPromise;await new Promise(resolve=>server.close(resolve));}};
@@ -96,6 +98,6 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4180);
   const service=await createService();
-  service.server.listen(port,host,()=>console.log(`META runner listening on ${host}:${port}`));
+  service.server.listen(port,host,()=>console.log(`Counterplay runner listening on ${host}:${port}`));
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop().then(()=>process.exit(0)));
 }

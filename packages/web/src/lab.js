@@ -1,4 +1,4 @@
-import { getGameState, key } from './game.js';
+import { getGameState, key } from '@counterplay/game';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selected=null,current=null,config={},loading=false,selectionVersion=0,token=sessionStorage.getItem('meta-runner-token')||'';
 async function api(path,options={}) {

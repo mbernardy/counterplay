@@ -10,9 +10,9 @@ This is a [Flue](https://flueframework.com) project: agents are TypeScript funct
 
 ## Commands
 
-- `npx flue run src/agents/game-player.ts --message "Hi"` — run an agent locally, no server.
-- `npm run dev` — start the dev server.
-- `npm run build` — build `dist/server.mjs` (start it with `npm run start`).
-- `npm run check:types` — typecheck.
-- `npx flue docs search <query>` — search the Flue docs from the terminal (then `flue docs read <path>`).
-- `npx flue add` — list blueprints for adding channels, sandboxes, and databases.
+- `bunx flue run src/agents/game-player.ts --message "Hi"` — run an agent locally, no server.
+- `bun run dev` — start the dev server.
+- `bun run build` — build `dist/server.mjs` (start it with `bun run start`).
+- `bun run check:types` — typecheck.
+- `bunx flue docs search <query>` — search the Flue docs from the terminal (then `flue docs read <path>`).
+- `bunx flue add` — list blueprints for adding channels, sandboxes, and databases.

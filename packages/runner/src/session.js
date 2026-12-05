@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { runSummary } from './store.js';
-import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, ROUTES, reachable, distance, lineOfSight } from '../src/game.js';
+import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, ROUTES, reachable, distance, lineOfSight } from '@counterplay/game';
 
 export const PLAYER_IDS=['h0','h1','h2','h3','infected'];
 const LIMITS={human:1500,agent:6000};
@@ -129,7 +129,7 @@ export class Session {
             choices[u.id]=options[response.choice].city;r.decisions++;
           }
           // Imported here only to keep all mutations in the runner's trusted process.
-          const {travel}=await import('../src/game.js');travel(r.game,choices);
+          const {travel}=await import('@counterplay/game');travel(r.game,choices);
         } else {
           const decision=nextDecision(r.game);
           if(!decision)throw Error('No available transition');

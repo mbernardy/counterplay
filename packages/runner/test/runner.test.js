@@ -4,12 +4,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { Store } from '../runner/store.js';
-import { Session, loadPlayers, validateNotes, actionOptions } from '../runner/session.js';
-import { BaselineAdapter, HTTPAdapter } from '../runner/adapters.js';
-import { analyzeRun, interpretRun } from '../runner/research.js';
-import { createService } from '../runner/service.js';
-import { createGame, allocate } from '../src/game.js';
+import { Store } from '../src/store.js';
+import { Session, loadPlayers, validateNotes, actionOptions } from '../src/session.js';
+import { BaselineAdapter, HTTPAdapter } from '../src/adapters.js';
+import { analyzeRun, interpretRun } from '../src/research.js';
+import { createService } from '../src/service.js';
+import { createGame, allocate } from '@counterplay/game';
 
 async function fixture(t) {
   const dir=await mkdtemp(join(tmpdir(),'meta-test-'));t.after(()=>rm(dir,{recursive:true,force:true}));return {dir,store:new Store(dir)};

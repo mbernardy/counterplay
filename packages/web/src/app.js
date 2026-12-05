@@ -1,5 +1,5 @@
-import { act, allocate, createGame, endTurn, exportRun, getGameState, key, NAMES, reachable, ROUTES, RULES, STAGES, travel } from './game.js';
-import { demoStep } from './demo.js';
+import { act, allocate, createGame, endTurn, exportRun, getGameState, key, NAMES, reachable, ROUTES, RULES, STAGES, travel } from '@counterplay/game';
+import { demoStep } from '@counterplay/game/demo';
 
 let game=createGame(Math.floor(Math.random()*10000)), cityName='Miami', perspective='spectator', selected='h0', mode='move', playing=false, timer, notice='';
 const app=document.querySelector('#app');
@@ -21,7 +21,7 @@ function render() {
   const moves=canAct&&mode==='move'?new Set(reachable(game,game.units.find(u=>u.id===selected)).map(p=>key(p.x,p.y))):new Set();
   const humans=game.units.filter(u=>u.side==='humans');
   app.innerHTML=`
-  <header><a class="brand" href="/">M<span>∴</span>TA <small>CAMPAIGN LAB</small></a><div class="header-right"><span class="live-dot"></span><span>LOCAL PLAYTEST</span><span class="version">v${game.version}</span>${button('New campaign','id="new"')}${button('Export run ↗','id="export"')}</div></header>
+  <header><a class="brand" href="/">Counterplay <small>CAMPAIGN LAB</small></a><div class="header-right"><span class="live-dot"></span><span>LOCAL PLAYTEST</span><span class="version">v${game.version}</span>${button('New campaign','id="new"')}${button('Export run ↗','id="export"')}</div></header>
   <main>
     <section class="intro"><div><div class="eyebrow">THE LONG WAY WEST</div><h1>Get them home.</h1><p>One immune human. A continent of infected. Every route has a cost.</p></div><div class="campaign-status"><span class="eyebrow">CAMPAIGN ${game.seed}</span><strong>${game.outcome?game.outcome.winner==='humans'?'Humans win':game.outcome.winner==='infected'?'Infected win':'Campaign ended':game.phase==='travel'?'Choose your route':game.phase==='allocation'?'Deploy the infected':'In progress'}</strong><span>${game.outcome?.reason||'Campaign-local characters · shared objective'}</span></div></section>
     <section class="route-bar" aria-label="Campaign stages">${STAGES.map((names,i)=>`<div class="route-stage ${i===game.stage?'current':''} ${i<game.stage?'complete':''}"><span class="stage-number">${i<game.stage?'✓':`0${i+1}`}</span><div><span class="eyebrow">${['EAST COAST','THE INTERIOR','WEST COAST'][i]}</span><strong>${names.join(' / ')}</strong></div>${i<2?'<span class="route-arrow">→</span>':'<span class="hospital">✚</span>'}</div>`).join('')}</section>
@@ -46,7 +46,7 @@ function render() {
     </div>
     <section class="panel journal"><div class="section-title"><div><div class="eyebrow">WHAT HAPPENED</div><h2>Field log</h2></div><span>${perspective==='spectator'?'SPECTATOR RECORD':'OBSERVED EVENTS ONLY'}</span></div><div class="events">${(view?.events||[]).slice(-12).reverse().map(e=>`<div class="event"><span>T${String(e.turn).padStart(2,'0')}</span><p>${escape(e.text)}</p><small>#${e.id}</small></div>`).join('')||'<p class="empty-log">No observed events yet. Deploy the infected and make your first move.</p>'}</div></section>
     <details class="rules"><summary>Playtest rules & limitations</summary><p>Escort the immune human to the bottom edge of each city, then to the western hospital. Each unit moves once and acts once per turn. Shots deal 3 damage; melee deals 2. Humans have 10 health, runners 4, sentries 3. Routes delay arrival by turns. After 20 turns, remaining humans survive but leave the campaign. If the immune human abandons, neither side wins.</p><p>This local sandbox includes a deliberately omniscient spectator view. It is not an isolation boundary for external agents. Maps and balance are provisional. Character classes, item trading, corpse looting, persistent progression, model adapters and research reports are not implemented yet.</p></details>
-    <footer>META / TACTICAL RESEARCH PROTOTYPE <span>Observe. Adapt. Try again.</span></footer>
+    <footer>Counterplay / TACTICAL RESEARCH PROTOTYPE <span>Observe. Adapt. Try again.</span></footer>
   </main>`;
   bind();
 }

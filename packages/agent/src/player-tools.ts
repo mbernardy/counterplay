@@ -13,12 +13,12 @@ export function playerTools(execute: (command: PlayerCommand) => Promise<Json>) 
       run: async ({ data }) => ({ output: await execute({ name: 'getGameState', arguments: data }) }),
     }),
     defineTool({
-      name: 'getOptions', description: 'Read the numbered options for the active action, allocation or travel decision. Required before makeMove.',
+      name: 'getOptions', description: 'Read the active decisionId and legal options as {choice, option} entries for action, allocation or travel. Copy the exact choice field into makeMove; never count positions or reuse numbers from previous decisions. Required before makeMove.',
       input: EmptyInputSchema,
       run: async ({ data }) => ({ output: await execute({ name: 'getOptions', arguments: data }) }),
     }),
     defineTool({
-      name: 'makeMove', description: 'Commit one choice index from getOptions with an optional teammate message. Requires getGameState and getOptions first. Ends this decision.',
+      name: 'makeMove', description: 'Commit the exact choice field of an entry from getOptions for this decision, with an optional teammate message. Choice numbers are decision-local: never count positions or reuse previous decision numbers. Requires getGameState and getOptions first. Ends this decision.',
       input: MoveSchema,
       run: async ({ data }) => ({ output: await execute({ name: 'makeMove', arguments: data }), terminate: true }),
     }),

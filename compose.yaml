@@ -5,7 +5,7 @@ services:
       target: runner
     init: true
     ports:
-      - "127.0.0.1:4180:4180"
+      - "127.0.0.1:${RUNNER_PORT:-4180}:4180"
     environment:
       RUNNER_TOKEN: ${RUNNER_TOKEN:-}
       MODEL_ENDPOINT: ${MODEL_ENDPOINT:-}

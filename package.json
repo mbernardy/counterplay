@@ -11,7 +11,8 @@
     "runner": "bun run --cwd packages/runner start",
     "build": "bun run --filter \"*\" build",
     "check": "bun run --filter \"*\" check:types",
-    "test": "node --test packages/game/test/*.test.js packages/runner/test/*.test.js packages/agent/test/*.test.ts packages/web/test/*.test.js"
+    "test": "node --test packages/game/test/*.test.js packages/runner/test/*.test.js packages/agent/test/*.test.ts packages/web/test/*.test.js scripts/*.test.mjs",
+    "setup": "node scripts/setup.mjs"
   },
   "overrides": {
     "@modelcontextprotocol/client": "2.4.0",

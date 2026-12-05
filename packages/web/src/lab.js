@@ -32,7 +32,7 @@ async function loadFrame(index) {
     $('run-id').textContent=`RUN ${id.slice(0,8)} · ${data.decisions} DECISIONS`;
     $('run-title').textContent=data.outcome?`${data.outcome.winner==='neither'?'No winner':data.outcome.winner+' win'} · ${data.status}`:`${data.status} · Stage ${data.stage+1}`;
     $('cancel').hidden=!['running','ready','reflecting'].includes(data.status);
-    $('download').disabled=false;$('research').disabled=data.status!=='completed'||!config.modelConfigured||config.researching;
+    $('download').disabled=false;$('research').disabled=data.status!=='completed'||!config.researchConfigured||config.researching;
     $('frame').max=Math.max(0,data.frames-1);$('frame').value=data.frame.index;$('frame-label').textContent=`${data.frame.index+1} / ${data.frames}`;
     const old=$('city').value,names=Object.keys(data.frame.game.cities);
     $('city').innerHTML=names.map(n=>`<option ${n===old?'selected':''}>${esc(n)}</option>`).join('');

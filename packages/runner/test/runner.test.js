@@ -100,7 +100,8 @@ test('a complete HTTP-backed fixture campaign runs through decisions and reflect
 test('service authenticates, persists interrupted runs and serves only approved assets',async t=>{
   const {dir,store}=await fixture(t);
   await store.put('runs','interrupted',{id:'interrupted',status:'running',game:{stage:0},frames:[],models:{}});
-  const service=await createService({directory:dir,env:{RUNNER_TOKEN:'test-token'}});
+  const env={RUNNER_TOKEN:'test-token'};
+  const service=await createService({directory:dir,env});
   await new Promise(resolve=>service.server.listen(0,'127.0.0.1',resolve));t.after(()=>service.stop());
   const url=`http://127.0.0.1:${service.server.address().port}`;
   assert.equal((await fetch(url+'/healthz')).status,200);
@@ -111,6 +112,11 @@ test('service authenticates, persists interrupted runs and serves only approved 
   assert.equal((await fetch(url+'/api/runs',{method:'POST',headers:{...headers,Origin:'https://attacker.invalid'},body:'{}'})).status,403);
   const response=await fetch(url+'/api/runs',{method:'POST',headers,body:JSON.stringify({mode:'model'})});assert.equal(response.status,400);
   assert.equal((await (await fetch(url+'/api/config',{headers})).json()).busy,false);
+  env.MODEL_ENDPOINT='https://model.example';env.MODEL_PROTOCOL='flue';
+  let config=await(await fetch(url+'/api/config',{headers})).json();
+  assert.equal(config.modelConfigured,true);assert.equal(config.researchConfigured,false);
+  env.MODEL_PROTOCOL='gateway';
+  config=await(await fetch(url+'/api/config',{headers})).json();assert.equal(config.researchConfigured,true);
 });
 
 test('Flue adapter forwards campaign/model identity and rejects omniscient research',async t=>{

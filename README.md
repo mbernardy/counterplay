@@ -2,6 +2,21 @@
 
 A tactical campaign engine, containerized player runner and browser viewer. The project brief lives in [Linear](https://linear.app/mbernard/document/meta-project-a226be3c2198); implementation work is tracked in [META V0](https://linear.app/mbernard/project/meta-v0-e884bb5ec9d1).
 
+## New workspace
+
+Create a feature worktree from `origin/main`, then run:
+
+```sh
+bun install --frozen-lockfile
+bun run setup
+```
+
+Setup initializes only this checkout’s ignored `.env`, generates its internal Flue token and, when available, reads the Gateway key from the main checkout. Existing values and the source `.env` are preserved. Secrets are never printed or committed.
+
+For concurrent local runners, set a different `RUNNER_PORT` in each workspace’s `.env` (for example, 4182). Compose publishes that port and Vite uses it for API requests. Give each UI dev server its own port with `bun run dev --port 4175`. Each Compose project keeps its own data volumes.
+
+Changes go through feature branches and PRs after the initial baseline. CI checks the frozen install, tests, typecheck, UI/agent builds and both container images. Required-PR/CI branch protection is a separate GitHub setting.
+
 ## Run
 
 For the hosted runner and its viewer:

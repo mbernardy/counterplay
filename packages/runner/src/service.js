@@ -33,7 +33,7 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
       if(url.pathname.startsWith('/api/')) {
         if(!authorized(req,env.RUNNER_TOKEN))return send(res,401,{error:'Runner token required'});
         if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`&&req.headers.origin!==`https://${req.headers.host}`)return send(res,403,{error:'Cross-origin requests are not allowed'});
-        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT,model:env.MODEL_NAME||null,busy:!!active||starting,researching});
+        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT,researchConfigured:!!env.MODEL_ENDPOINT&&env.MODEL_PROTOCOL!=='flue',model:env.MODEL_NAME||null,busy:!!active||starting,researching});
         if(url.pathname==='/api/players'&&req.method==='GET')return send(res,200,await loadPlayers(store,{},url.searchParams.get('mode')==='baseline'?'baseline-roster':'roster'));
         if(url.pathname==='/api/runs'&&req.method==='GET')return send(res,200,(await store.list('summaries')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
         if(url.pathname==='/api/runs'&&req.method==='POST') {
@@ -96,7 +96,7 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4180);
+  const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||process.env.RUNNER_PORT||4180);
   const service=await createService();
   service.server.listen(port,host,()=>console.log(`Counterplay runner listening on ${host}:${port}`));
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop().then(()=>process.exit(0)));

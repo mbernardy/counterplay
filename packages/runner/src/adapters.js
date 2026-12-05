@@ -1,3 +1,4 @@
+import { PLAYER_IDS } from "./players.js";
 import { distance } from '@counterplay/game';
 
 export const decisionSchema={type:'object',properties:{choice:{type:'integer'},message:{type:'string'}},required:['choice','message'],additionalProperties:false};
@@ -33,7 +34,8 @@ async function readJSON(response,maxBytes=1_000_000) {
   if(!response.ok)throw Error(`Model endpoint returned HTTP ${response.status}`);
   let total=0;const chunks=[];
   for await(const chunk of response.body) {total+=chunk.length;if(total>maxBytes)throw Error('Model response exceeds size limit');chunks.push(Buffer.from(chunk));}
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  try {return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+  catch {throw Error('Model endpoint returned invalid JSON');}
 }
 
 // Endpoint configuration is operator-owned, never accepted from a player response.
@@ -42,7 +44,7 @@ export class HTTPAdapter {
     const parsed=new URL(url);
     if(!['http:','https:'].includes(parsed.protocol))throw Error('Model endpoint must use HTTP(S)');
     if(!['gateway','responses','flue'].includes(protocol))throw Error('Unknown model protocol');
-    if(['responses','flue'].includes(protocol)&&!model)throw Error('Set MODEL_NAME for the Responses adapter');
+    if(protocol==='responses'&&!model)throw Error('Set MODEL_NAME for the Responses adapter');
     this.url=url;this.token=token;this.model=model;this.protocol=protocol;this.timeoutMs=timeoutMs;
     this.metadata={kind:'http',model:model||null,harness:protocol};
   }
@@ -58,7 +60,7 @@ export class HTTPAdapter {
     const body=this.protocol==='responses'?{
       model:this.model,store:false,instructions,input:JSON.stringify(request),
       text:{format:{type:'json_schema',name:'player_response',strict:true,schema:request.task==='research'?request.schema:request.task==='reflect'?memorySchema:decisionSchema}},max_output_tokens:1800
-    }:this.protocol==='flue'?{...request,model:this.model}:request;
+    }:this.protocol==='flue'?{...request,...(this.model?{model:this.model}:{})}:request;
     const response=await readJSON(await fetch(this.url,{method:'POST',headers,body:JSON.stringify(body),signal:combined}));
     if(this.protocol!=='responses')return response;
     const text=response.output?.flatMap(item=>item.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('');
@@ -69,5 +71,39 @@ export class HTTPAdapter {
 
 export function configuredAdapter(env=process.env) {
   if(!env.MODEL_ENDPOINT)throw Error('Configure MODEL_ENDPOINT to run model players. Baseline runs are separate.');
-  return new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||'',model:env.MODEL_NAME||'',protocol:env.MODEL_PROTOCOL||'gateway'});
+  const protocol=env.MODEL_PROTOCOL||'gateway';
+  const model=protocol==='flue'?(env.FLUE_MODEL||env.MODEL_NAME||''):(env.MODEL_NAME||'');
+  return new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||'',model,protocol});
+}
+
+/** Decode operator-owned routing once; partial local bindings never fall back. */
+export function configuredPlayers(env=process.env) {
+  const models=parsePlayerMap(env.PLAYER_MODELS, false, "PLAYER_MODELS");
+  for(const model of Object.values(models))if(typeof model!=="string"||!model.trim())throw Error("Invalid player model");
+  if(env.PLAYER_ENDPOINTS!==undefined) {
+    const endpoints=parsePlayerMap(env.PLAYER_ENDPOINTS, true, "PLAYER_ENDPOINTS");
+    const adapters={};
+    const urls=new Set(),tokens=new Set();
+    for(const id of PLAYER_IDS) {
+      const endpoint=endpoints[id];
+      if(!endpoint||typeof endpoint!=="object"||Array.isArray(endpoint)||Object.keys(endpoint).some(k=>!["url","token"].includes(k))||typeof endpoint.url!=="string"||typeof endpoint.token!=="string"||!endpoint.token.trim())throw Error("Each player endpoint requires a URL and token");
+      const url=new URL(endpoint.url);
+      if(url.username||url.password||url.search||url.hash)throw Error("Player endpoint credentials belong only in token");
+      if(urls.has(url.href)||tokens.has(endpoint.token))throw Error("Player endpoints and tokens must be unique");
+      urls.add(url.href);tokens.add(endpoint.token);
+      adapters[id]=new HTTPAdapter({url:url.href,token:endpoint.token,model:models[id]||env.FLUE_MODEL||env.MODEL_NAME||"",protocol:"flue"});
+      adapters[id].requiresToolEvidence=true;
+    }
+    return {adapter:null,adapters};
+  }
+  const adapter=configuredAdapter(env),adapters={};
+  for(const id of PLAYER_IDS)if(models[id])adapters[id]=new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||"",model:models[id],protocol:env.MODEL_PROTOCOL||"gateway"});
+  return {adapter,adapters};
+}
+function parsePlayerMap(raw,complete,label) {
+  if(!complete&&(raw===undefined||(typeof raw==='string'&&!raw.trim())))return {};
+  let value;
+  try {value=JSON.parse(raw);}catch {throw Error(`Invalid ${label} JSON`);}
+  if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(id=>!PLAYER_IDS.includes(id))||(complete&&PLAYER_IDS.some(id=>!Object.hasOwn(value,id))))throw Error(`${label} must map ${complete?"all five":"known"} players`);
+  return value;
 }

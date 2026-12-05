@@ -41,6 +41,6 @@ Exercise services through tags with small faithful layers. Use explicit in-memor
 
 Keep these Counterplay invariants visible in tests: city-scoped human observations, infected observations limited to their units' sight, no hindsight for dead players, evidence-bound notes, campaign-local characters, and separate researcher access.
 
-Anti-slop supports boundary parsing, preservation of type evidence, dependency injection and layer composition. It does not prove policy-free repositories, typed errors, thin routes, correct visibility, scoped resources or durable execution. Those remain review obligations. Check the installed Effect API when implementing these patterns; the dependency and lint plugins have not yet been added to this prototype.
+Anti-slop supports boundary parsing, preservation of type evidence, dependency injection and layer composition. It does not prove policy-free repositories, typed errors, thin routes, correct visibility, scoped resources or durable execution. Those remain review obligations. Check the installed Effect API when implementing these patterns; Effect 3 is installed in the agent package for focused player-service work; the lint plugins are not yet installed.
 
 Adapted from the service conventions in Shikshak and Sevak, with Counterplay's game/runtime boundaries retained.

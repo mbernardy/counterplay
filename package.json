@@ -12,7 +12,9 @@
     "build": "bun run --filter \"*\" build",
     "check": "bun run --filter \"*\" check:types",
     "test": "node --test packages/game/test/*.test.js packages/runner/test/*.test.js packages/agent/test/*.test.ts packages/web/test/*.test.js scripts/*.test.mjs",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "local:campaign": "node scripts/local-campaign.mjs",
+    "test:local-campaign": "node --test scripts/local-campaign.test.mjs"
   },
   "overrides": {
     "@modelcontextprotocol/client": "2.4.0",

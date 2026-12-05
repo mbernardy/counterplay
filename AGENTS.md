@@ -33,7 +33,7 @@
 - Test services with injected, faithful layers rather than mocking imported application modules. Keep clock, randomness, IDs and providers injectable when they affect behavior.
 - Compose Effect services through tags and layers; runtime callers should not import project-local `make<Service>` constructors.
 - Do not disable rules, add blanket ignores or weaken types to make checks pass. Fix the owning abstraction; narrow exceptions need concrete reasons.
-- **Current status:** Effect and the anti-slop Oxlint plugins are not installed. These are design/review requirements, not claims of automated enforcement. Use the `install-anti-slop` skill when installing lint enforcement; enable generic rules and Effect rules for Effect code. The constructor-import rule does not cover package-alias imports, so review those explicitly.
+- **Current status:** Effect 3 is installed in `packages/agent` for the local player service work; existing Promise code is being adopted incrementally. The anti-slop Oxlint plugins are not installed. These are design/review requirements, not claims of automated enforcement. Use the `install-anti-slop` skill when installing lint enforcement; enable generic rules and Effect rules for Effect code. The constructor-import rule does not cover package-alias imports, so review those explicitly.
 
 ## Orca orchestration
 

@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { Store, runSummary as summary } from './store.js';
-import { Session, loadPlayers, PLAYER_IDS } from './session.js';
-import { BaselineAdapter, configuredAdapter, HTTPAdapter } from './adapters.js';
+import { Session, loadPlayers } from './session.js';
+import { BaselineAdapter, configuredAdapter, configuredPlayers } from './adapters.js';
 import { analyzeRun, interpretRun } from './research.js';
 
 const root=new URL('../../web/dist/',import.meta.url);
@@ -33,7 +33,7 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
       if(url.pathname.startsWith('/api/')) {
         if(!authorized(req,env.RUNNER_TOKEN))return send(res,401,{error:'Runner token required'});
         if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`&&req.headers.origin!==`https://${req.headers.host}`)return send(res,403,{error:'Cross-origin requests are not allowed'});
-        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT,researchConfigured:!!env.MODEL_ENDPOINT&&env.MODEL_PROTOCOL!=='flue',model:env.MODEL_NAME||null,busy:!!active||starting,researching});
+        if(url.pathname==='/api/config'&&req.method==='GET')return send(res,200,{modelConfigured:!!env.MODEL_ENDPOINT||env.PLAYER_ENDPOINTS!==undefined,researchConfigured:!!env.MODEL_ENDPOINT&&env.MODEL_PROTOCOL!=='flue',model:(env.PLAYER_ENDPOINTS!==undefined||env.MODEL_PROTOCOL==='flue'?env.FLUE_MODEL||env.MODEL_NAME:env.MODEL_NAME)||null,busy:!!active||starting,researching});
         if(url.pathname==='/api/players'&&req.method==='GET')return send(res,200,await loadPlayers(store,{},url.searchParams.get('mode')==='baseline'?'baseline-roster':'roster'));
         if(url.pathname==='/api/runs'&&req.method==='GET')return send(res,200,(await store.list('summaries')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
         if(url.pathname==='/api/runs'&&req.method==='POST') {
@@ -42,13 +42,9 @@ export async function createService({directory=process.env.DATA_DIR||'data',env=
           try {
             const input=await body(req);
             if(!['baseline','model'].includes(input.mode))return send(res,400,{error:'Choose baseline or model mode'});
-            const adapter=input.mode==='baseline'?new BaselineAdapter():configuredAdapter(env);
+            const {adapter,adapters}=input.mode==='baseline'?{adapter:new BaselineAdapter(),adapters:{}}:configuredPlayers(env);
             const rosterKey=input.mode==='baseline'?'baseline-roster':'roster';
-            const players=await loadPlayers(store,input.personas||{},rosterKey),adapters={};
-            if(input.mode==='model'&&env.PLAYER_MODELS) {
-              const models=JSON.parse(env.PLAYER_MODELS);
-              for(const id of PLAYER_IDS)if(models[id])adapters[id]=new HTTPAdapter({url:env.MODEL_ENDPOINT,token:env.MODEL_API_KEY||'',protocol:env.MODEL_PROTOCOL||'gateway',model:models[id]});
-            }
+            const players=await loadPlayers(store,input.personas||{},rosterKey);
             active=new Session({store,players,adapter,adapters,seed:input.seed??0,maxDecisions:input.maxDecisions??1200,rosterKey});
             await active.save();const session=active;
             runPromise=session.play().then(async r=>{await store.put('reports',r.id,analyzeRun(r));}).catch(error=>{console.error('Run storage failure:',error.message);}).finally(()=>{active=null;});

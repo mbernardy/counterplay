@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { conversationId, parseDecisionRequest, parseReply } from '../src/protocol.ts';
 import { defaultModel, modelSpecifier } from '../src/model.ts';
-const request = {runId:'campaign-1', player:{id:'h0',persona:'human'},task:'action',options:[{action:'wait'}],observedEvents:[{id:1}]} as const;
+const request = {runId:'campaign-1', decisionId:'decision-1', player:{id:'h0',persona:'human'},task:'action',options:[{action:'wait'}],observedEvents:[{id:1}]} as const;
 const input = () => parseDecisionRequest(structuredClone(request));
 test('conversations partition campaigns, identities and models',()=>{
  const id=conversationId('a','h0',defaultModel);

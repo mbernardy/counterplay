@@ -112,11 +112,11 @@ test('service authenticates, persists interrupted runs and serves only approved 
   assert.equal((await fetch(url+'/api/runs',{method:'POST',headers:{...headers,Origin:'https://attacker.invalid'},body:'{}'})).status,403);
   const response=await fetch(url+'/api/runs',{method:'POST',headers,body:JSON.stringify({mode:'model'})});assert.equal(response.status,400);
   assert.equal((await (await fetch(url+'/api/config',{headers})).json()).busy,false);
-  env.MODEL_ENDPOINT='https://model.example';env.MODEL_PROTOCOL='flue';
+  env.MODEL_ENDPOINT='https://model.example';env.MODEL_PROTOCOL='flue';env.MODEL_NAME='protocol-model';env.FLUE_MODEL='flue-model';
   let config=await(await fetch(url+'/api/config',{headers})).json();
-  assert.equal(config.modelConfigured,true);assert.equal(config.researchConfigured,false);
+  assert.equal(config.modelConfigured,true);assert.equal(config.researchConfigured,false);assert.equal(config.model,'flue-model');
   env.MODEL_PROTOCOL='gateway';
-  config=await(await fetch(url+'/api/config',{headers})).json();assert.equal(config.researchConfigured,true);
+  config=await(await fetch(url+'/api/config',{headers})).json();assert.equal(config.researchConfigured,true);assert.equal(config.model,'protocol-model');
 });
 
 test('Flue adapter forwards campaign/model identity and rejects omniscient research',async t=>{

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { runSummary } from './store.js';
-import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, ROUTES, reachable, distance, lineOfSight } from '@counterplay/game';
+import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, ROUTES, reachable, distance, lineOfSight, isExit, exitTiles } from '@counterplay/game';
 
 import { PLAYER_IDS } from './players.js';
 import { validateToolCalls } from './evidence.js';
@@ -32,7 +32,7 @@ export function actionOptions(game,id) {
   for(const p of reachable(visibleGame,own)) if(observation.visible.includes(`${p.x},${p.y}`))options.push({unitId:id,action:{type:'move',x:p.x,y:p.y}});
   if(!own.acted) {
     if(own.side==='humans') {
-      if(own.y===9)options.push({unitId:id,action:{type:'extract'}});
+      if(isExit(game,own))options.push({unitId:id,action:{type:'extract'}});
       if(own.medkits>0&&own.hp<own.maxHP)options.push({unitId:id,action:{type:'heal'}});
       if(observation.city.supplies.some(s=>s.x===own.x&&s.y===own.y))options.push({unitId:id,action:{type:'loot'}});
     }
@@ -88,7 +88,7 @@ export class Session {
     const r=this.record,player=r.players[decision.actor];
     const immune=r.game.units.find(u=>u.immune);
     const objective=decision.actor==='infected'?'Find and kill the immune human. You do not know who is immune. All infected units are yours.':`Work with the other humans to get ${immune.name}, the immune human, to the San Francisco hospital. Their identity stays fixed for the campaign. Team victory is the objective, even at the cost of your own character.`;
-    const input={runId:r.id,decisionId:randomUUID(),task:decision.task,player:safeClone(player),version:r.game.version,objective,rules:RULES,rulebook:'Each unit moves once and acts once per turn, in either order. Move orthogonally; walls block movement and sight. The last map row is the exit (hospital in the western city). Extracting costs an action. Wait ends that unit’s turn. Human health and equipment carry between cities. All human vision within one city is shared; infected vision is shared across cities. Routes delay arrival by turns. After the turn limit, remaining humans survive but leave the campaign. Character stats reset next campaign; only player notes persist. Choose an option index from the supplied list. A side’s turn ends after all its units finish.',stages:STAGES,unitId:decision.unitId,observation:safeClone(decision.observation),options:safeClone(decision.options),observedEvents:safeClone(r.observed[decision.actor]),messages:r.messages.filter(m=>m.recipients.includes(decision.actor)).map(({recipients,...m})=>m)};
+    const input={runId:r.id,decisionId:randomUUID(),task:decision.task,player:safeClone(player),version:r.game.version,objective,rules:RULES,rulebook:`Each unit moves once and acts once per turn, in either order. Move orthogonally; walls block movement and sight. Coordinates are zero-based x,y (0–9), with x increasing right and y increasing down. Earlier cities allow extraction anywhere on y=9. San Francisco hospital exits are ${exitTiles({version:r.game.version,stage:2}).map(p=>`(${p.x},${p.y})`).join(" and ")}. Allies do not block sight. Medkits heal only their user and cannot be transferred. Unseen enemies may heal; missing observations are not proof of unchanged HP. Extracting costs an action. Wait ends that unit’s turn. Human health and equipment carry between cities. All human vision within one city is shared; infected vision is shared across cities. Routes delay arrival by turns. After the turn limit, remaining humans survive but leave the campaign. Character stats reset next campaign; only player notes persist. Choose an option index from the supplied list. A side’s turn ends after all its units finish. Travel decisions are sequential: later eligible teammates receive earlier messages, and all chosen moves apply together. Messages stay with living extracted humans from the same departure city, including the sender.`,stages:STAGES,unitId:decision.unitId,observation:safeClone(decision.observation),options:safeClone(decision.options),observedEvents:safeClone(r.observed[decision.actor]),messages:r.messages.filter(m=>m.recipients.includes(decision.actor)).map(({recipients,...m})=>m)};
     if(decision.actor==='infected')input.cityObservations=decision.task==='reflect'?{}:Object.fromEntries(Object.keys(r.game.cities).map(city=>[city,getGameState(r.game,'infected',city)]));
     // Identity, rules and action choices are authored by the runner; models return only an index.
     const adapter=this.adapters[decision.actor]||this.adapter;
@@ -123,8 +123,9 @@ export class Session {
   recordMessage(actor,text) {
     if(!text||actor==='infected')return;
     const g=this.record.game,u=g.units.find(u=>u.id===actor);
-    if(!u||u.status!=='active')return;
-    const recipients=g.units.filter(v=>v.city===u.city&&v.side==='humans'&&v.status==='active').map(v=>v.id);
+    const status=g.phase==='travel'?'extracted':'active';
+    if(!u||u.side!=='humans'||u.hp<=0||u.status!==status)return;
+    const recipients=g.units.filter(v=>v.city===u.city&&v.side==='humans'&&v.hp>0&&v.status===status).map(v=>v.id);
     this.record.messages.push({id:this.record.messages.length+1,actor,city:u.city,turn:g.cities[u.city].turn,text,recipients});
   }
   async play() {
@@ -141,7 +142,9 @@ export class Session {
             if(r.decisions>=this.maxDecisions)throw Error('Decision limit reached; run incomplete');
             const options=STAGES[r.game.stage+1].map(city=>({city,delay:ROUTES[u.city][city]}));
             const response=await this.request({actor:u.id,task:'travel',observation:{from:u.city},options});
+            this.recordMessage(u.id,response.message);
             choices[u.id]=options[response.choice].city;r.decisions++;
+            await this.save();
           }
           // Imported here only to keep all mutations in the runner's trusted process.
           const {travel}=await import('@counterplay/game');travel(r.game,choices);

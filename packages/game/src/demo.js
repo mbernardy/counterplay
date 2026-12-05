@@ -1,4 +1,4 @@
-import { act, allocate, distance, endTurn, getGameState, reachable, STAGES, travel } from './game.js';
+import { act, allocate, distance, endTurn, getGameState, exitTiles, isExit, reachable, STAGES, travel } from './game.js';
 
 // A deliberately simple controller for smoke tests and watching the rules play out.
 // This is not a learning agent. Targets come only from the acting side's observation.
@@ -23,12 +23,12 @@ export function demoStep(g, preferredCity) {
     const enemies=()=>view.units.filter(t=>t.side!==u.side).sort((a,b)=>distance(u,a)-distance(u,b));
     const attempt=action=>{try {act(g,u.id,action);return true;}catch{return false;}};
     if(!u.moved&&u.kind!=='sentry') {
-      const target=u.side==='humans'?{x:u.x,y:9}:enemies()[0]||{x:u.x,y:1};
+      const target=u.side==='humans'?exitTiles(g).sort((a,b)=>distance(u,a)-distance(u,b))[0]:enemies()[0]||{x:u.x,y:1};
       const options=reachable(g,u).sort((a,b)=>distance(a,target)-distance(b,target)||b.y-a.y);
       if(options[0]&&distance(options[0],target)<distance(u,target))attempt({type:'move',x:options[0].x,y:options[0].y});
     }
     if(u.acted)continue;
-    if(u.side==='humans'&&u.y===9&&attempt({type:'extract'}))continue;
+    if(u.side==='humans'&&isExit(g,u)&&attempt({type:'extract'}))continue;
     if(u.side==='humans'&&u.hp<=5&&attempt({type:'heal'}))continue;
     view=getGameState(g,u.side==='humans'?u.id:'infected',u.side==='infected'?city.name:undefined);
     let attacked=false;

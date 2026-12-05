@@ -90,7 +90,7 @@ test('moving out of sight does not reveal the destination through the event log'
   const event=getGameState(g,'infected','Miami').events.at(-1);
   assert.equal(event.text,'Mara moved out of sight.');
   assert.equal(event.views,undefined);
-  assert.equal(getGameState(g,'h0').events.at(-1).text,'Mara moved to 1,9.');
+  assert.equal(getGameState(g,'h0').events.at(-1).text,'Mara moved to 0,8.');
 });
 test('extraction advances to route choice; travel preserves gear and delays arrivals',()=>{
   const g=start();
@@ -123,7 +123,7 @@ test('immune death immediately ends the campaign',()=>{
   assert.equal(g.outcome.winner,'infected');assert.equal(g.phase,'finished');
 });
 test('hospital extraction wins and exported data cannot mutate the game',()=>{
-  const g=start();g.stage=2;human(g).y=9;act(g,'h0',{type:'extract'});
+  const g=start();g.stage=2;human(g).x=4;human(g).y=9;act(g,'h0',{type:'extract'});
   assert.equal(g.outcome.winner,'humans');
   const out=exportRun(g);out.events.length=0;assert.ok(g.events.length>0);
 });

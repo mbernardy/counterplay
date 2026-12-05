@@ -57,5 +57,6 @@ Use supervised Orca orchestration for substantial work split into independent ti
 
 ## Pull requests
 
+- Squash-merge PRs (`gh pr merge --squash`), including child PRs into integration branches. GitHub is configured to allow squash merges only. Use the PR title and body for the resulting commit; do not create merge commits or use rebase merges.
 - Use concise outcome-focused titles and include associated Linear keys. Explain resulting behavior and meaningful validation; create ready-for-review PRs unless drafts were requested.
 - Before merging, check CI on the latest commit, resolve review requests, confirm mergeability and respect branch protection. Never bypass required checks or use an admin override.

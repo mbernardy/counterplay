@@ -9,7 +9,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
-    "@counterplay/game": "workspace:*"
+    "@counterplay/game": "workspace:*",
+    "@counterplay/runner": "workspace:*"
   },
   "devDependencies": {
     "vite": "^8.0.14"

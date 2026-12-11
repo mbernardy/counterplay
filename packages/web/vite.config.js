@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
       input: {
         lab: fileURLToPath(new URL('./index.html', import.meta.url)),
         sandbox: fileURLToPath(new URL('./sandbox/index.html', import.meta.url)),
+        play: fileURLToPath(new URL('./play/index.html', import.meta.url)),
       },
     },
   },

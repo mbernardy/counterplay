@@ -9,6 +9,7 @@ Purpose: agree shared contracts and ownership before four planning worktrees pro
 - Plan four areas: game mechanics/player experience, cloud authority/execution, platform operations/access, and human participation.
 - First human release targets live sessions with configurable turn deadlines. Hours/days correspondence play is deferred; durable waits must not require a live process.
 - User approved legal wait on a missed combat deadline and requested provisional default moves while agents continue investigating.
+- Human combat UX shows `Next move: Wait` initially. If the person takes no action, expiry executes Wait. Present the current provisional choice and deadline explicitly so humans and agents use the same decision semantics. Alternative move selection may update the provisional choice; provide a distinct explicit immediate-commit action and show whether an update has been saved by the server.
 - Preserve the existing authoritative rules engine, scoped observations, separate player endpoints, decision identities, tool evidence, replay, and evidence-bound player memory.
 - Vercel remains a deployment target. Preserve container support and design the player boundary for future mixed Vercel/VM/arbitrary-harness execution. Implementing every host is not the first milestone.
 
@@ -67,6 +68,8 @@ Both provisional writes and final commits bind authenticated seat/controller, de
 Record default updates and resolution source (final/default/timeout policy) for auditing without exposing intentions to other players. Cloud owns persistence, arbitration and the transport contract; the agent integration exposes save/replace/clear-default and final-commit operations without confusing provisional tool evidence with a committed makeMove. Human planning decides how to present this same primitive to people. Specify which allocation/travel decisions support it and their no-default policy. Exact API names are child design work.
 
 Acceptance scenarios: save at 5 seconds and no final by a 30-second deadline uses the saved move; replacement before expiry uses the newer move; early final commit completes immediately; no default uses wait; stale/late updates cannot change the result; a duplicate retry cannot overwrite a newer default; restart preserves both default and original deadline. No queued move executes against changed hidden information.
+
+Human UX acceptance: a fresh combat decision visibly starts with `Next move: Wait`; doing nothing resolves Wait at expiry. Reconnect restores the server-acknowledged next move and original deadline. A locally selected but unsaved move must not be presented as the guaranteed next move. If a saved choice becomes invalid, communicate its invalidation and the applicable Wait fallback. Allocation/travel need truthful phase-specific labels rather than displaying an unavailable Wait action.
 
 ### Lifecycle and timing
 

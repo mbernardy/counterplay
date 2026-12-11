@@ -1,6 +1,6 @@
 # Integrated planning sequence
 
-Status: coordinator reconciliation in progress. This document orders proposed work; no implementation workers have been dispatched. Child ticket IDs remain stable. Shared dependency aliases below refer to the same implementation, not additional tickets.
+Status: all four planning PRs reviewed, reconciled and integrated. This document orders proposed work; no implementation workers have been dispatched. Child ticket IDs remain stable. Shared dependency aliases below refer to the same implementation, not additional tickets.
 
 ## Canonical dependency mapping
 
@@ -14,7 +14,7 @@ Status: coordinator reconciliation in progress. This document orders proposed wo
 | Durable decisions, lobby/start, snapshots and timing | `GX-DEP-DECISIONS`, `SH-DECISION`, `SHARED-DECISIONS` | `CLOUD-02`, `CLOUD-03` and transport in `CLOUD-04` |
 | Agent defaults/finals and dispatch | `SH-AGENT` | `CLOUD-05` and `CLOUD-06` |
 | Usage and budgets | `SHARED-USAGE` | `CLOUD-05`; dashboard in `OPS-03` |
-| Durable operator controls | `SHARED-CONTROL` | Cloud revision must explicitly assign receipts, audit, guarded cancel and safe resume across `CLOUD-02`–`CLOUD-04`; console in `OPS-04` |
+| Durable operator controls | `SHARED-CONTROL` | `CLOUD-02` owns receipts, audit, guarded cancel and safe resume; `CLOUD-03` owns fenced recovery jobs; `CLOUD-04` owns authorized transport. Console in `OPS-04` |
 | Scoped board | `SH-BOARD` | `GX-02` component against fixtures |
 | Participation shell and controls | `GX-DEP-HUMAN` | `H-02` shell then `H-03` controls; agreed component interface in `H-01` |
 
@@ -55,8 +55,8 @@ Engine and rules-description changes are serialized with their consumer adapters
 ## Review and validation status
 
 - Human PR #12: reviewed and squash-integrated after latest-head CI passed.
-- Game PR #11: mechanics revision reviewed; latest-head CI pending at review time.
-- Platform PR #10: reviewed; awaiting final shared-contract reconciliation and CI.
-- Cloud PR #13: revision requested for control ownership, deferred pause, scoped revision tokens and narrow transport ownership.
+- Game PR #11: expanded mechanics revision reviewed and squash-integrated after latest-head CI passed.
+- Platform PR #10: reviewed and squash-integrated after latest-head CI passed.
+- Cloud PR #13: revisions reviewed; control ownership, deferred pause, scoped revision tokens and narrow transport ownership reconciled. Squash-integrated after latest-head CI passed.
 
 Documentation checks do not establish runtime security or durability. Implementation tickets retain the source plans' unit/service/integration and direct-API acceptance criteria. Report fixtures, a real model decision and a complete model campaign distinctly.

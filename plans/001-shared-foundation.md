@@ -10,6 +10,7 @@ Purpose: agree shared contracts and ownership before four planning worktrees pro
 - First human release targets live sessions with configurable turn deadlines. Hours/days correspondence play is deferred; durable waits must not require a live process.
 - User approved legal wait on a missed combat deadline and requested provisional default moves while agents continue investigating.
 - Human combat UX shows `Next move: Wait` initially. If the person takes no action, expiry executes Wait. Present the current provisional choice and deadline explicitly so humans and agents use the same decision semantics. Alternative move selection may update the provisional choice; provide a distinct explicit immediate-commit action and show whether an update has been saved by the server.
+- The project is open source and the user intends to keep it that way. Assume callers know every route, protocol and implementation detail. Apply proportionate server-side security for a casual game; obscurity, hidden UI and undocumented endpoints are not access controls. Competitive anti-cheat is outside the initial scope.
 - Preserve the existing authoritative rules engine, scoped observations, separate player endpoints, decision identities, tool evidence, replay, and evidence-bound player memory.
 - Vercel remains a deployment target. Preserve container support and design the player boundary for future mixed Vercel/VM/arbitrary-harness execution. Implementing every host is not the first milestone.
 
@@ -46,6 +47,16 @@ Do not rename existing wire fields casually. Child plans must describe compatibi
 One logical authority commits each game's state. Multiple workers may execute jobs, but must not commit competing transitions. Players submit intentions through authenticated, seat-scoped access; hosting an agent grants no operator access.
 
 The server computes legal options and observations. Authorization applies to state reads, mutations, subscriptions, messages, memories, transcripts, replay and exports, not only pages. Omniscient operator data must never enter a player payload. Spectator policy remains explicit rather than inheriting operator access.
+
+### Open-source security boundary
+
+Cloud owns an inventory of externally reachable routes, jobs/callback entry points and subscription channels, each classified as deliberately public, authenticated player-scoped, or privileged operator-only. Platform contributes the permission matrix and game/human planners identify presentation/data needs. New routes must select an explicit policy; omission must not grant access. Authenticate machine callbacks as well as browsers and enforce resource-level authorization for every referenced game, seat, decision and artifact.
+
+Scope data on the server before serialization or broadcast. Client filtering, hard-to-guess IDs, CORS, hidden buttons and unpublished route names do not protect game state. Player credentials must never unlock the omniscient operator API, raw replay frames, other players' memory, research exports or provisional intentions. Decide when post-game artifacts may become visible rather than automatically making them public. Restrict or omit development/debug surfaces in production and keep operator/inference credentials server-side.
+
+Production access must fail closed when authentication configuration is absent; preserve tokenless local development only through an explicit local-only adapter/configuration. Review the current runner's optional-token behavior and the Vercel proxy during migration rather than carrying their local trust assumptions into hosting. Arbitrary external player endpoints also require a server-side outbound network/credential policy before user registration is enabled; do not turn the coordinator into a proxy to internal services.
+
+Acceptance tests call APIs directly with no identity, a different account/game/seat identity, an ordinary player identity attempting operator access, and expired/revoked credentials. Cover read, write, reconnect/subscription, replay/export and debug paths, including hidden fields in serialized responses and cross-user caches. Keep this a bounded access-control and visibility test matrix, not an open-ended anti-cheat effort. Root reviews coverage of all exposed surfaces before the first hosted human milestone.
 
 ### Durable decisions and recovery
 

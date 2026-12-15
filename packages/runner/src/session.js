@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { runSummary } from './store.js';
-import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, ROUTES, reachable, distance, lineOfSight, isExit, exitTiles } from '@counterplay/game';
+import { act, allocate, createGame, endTurn, getGameState, RULES, STAGES, exitTiles } from '@counterplay/game';
 
 import { PLAYER_IDS } from './players.js';
 import { validateToolCalls } from './evidence.js';
+import { nextDecision, travelDecisions, survivorMessage } from './decisions.js';
+export { actionOptions, nextDecision } from './decisions.js';
 export { PLAYER_IDS } from './players.js';
 const LIMITS={human:1500,agent:6000};
 const safeClone=value=>structuredClone(value);
@@ -18,46 +20,6 @@ export async function loadPlayers(store,personas={},rosterKey='roster') {
     players[id]={...(existing||{id,name:['Mara','Ellis','June','Theo','Infected'][index],notes:[],campaigns:0}),persona};
   }
   return players;
-}
-
-export function actionOptions(game,id) {
-  const unit=game.units.find(u=>u.id===id),actor=unit.side==='humans'?id:'infected';
-  const observation=getGameState(game,actor,actor==='infected'?unit.city:undefined);
-  // Candidate generation uses the observation, not secret occupancy or target data.
-  const unseen=Array.from({length:100},(_,i)=>`${i%10},${Math.floor(i/10)}`).filter(k=>!observation.visible.includes(k));
-  const visibleCity={...observation.city,walls:[...observation.city.walls,...unseen]};
-  const visibleGame={cities:{[unit.city]:visibleCity},units:observation.units};
-  const own=observation.units.find(u=>u.id===id);
-  const options=[{unitId:id,action:{type:'wait'}}];
-  for(const p of reachable(visibleGame,own)) if(observation.visible.includes(`${p.x},${p.y}`))options.push({unitId:id,action:{type:'move',x:p.x,y:p.y}});
-  if(!own.acted) {
-    if(own.side==='humans') {
-      if(isExit(game,own))options.push({unitId:id,action:{type:'extract'}});
-      if(own.medkits>0&&own.hp<own.maxHP)options.push({unitId:id,action:{type:'heal'}});
-      if(observation.city.supplies.some(s=>s.x===own.x&&s.y===own.y))options.push({unitId:id,action:{type:'loot'}});
-    }
-    if(own.kind!=='sentry')for(const target of observation.units.filter(u=>u.side!==own.side)) {
-      if(!lineOfSight(observation.city,own,target))continue;
-      if(distance(own,target)<=1)options.push({unitId:id,action:{type:'attack',target:target.id,weapon:'melee'}});
-      if(own.ammo>0&&distance(own,target)<=RULES.shotRange)options.push({unitId:id,action:{type:'attack',target:target.id,weapon:'ranged'}});
-    }
-  }
-  return {observation,options};
-}
-
-export function nextDecision(game) {
-  if(game.phase==='allocation') {
-    const cities=Object.keys(game.cities),options=[];
-    if(cities.length===1)options.push({allocations:{[cities[0]]:3}});
-    else for(let n=0;n<=3;n++)options.push({allocations:{[cities[0]]:n,[cities[1]]:3-n}});
-    return {actor:'infected',task:'allocate',observation:cities.map(n=>getGameState(game,'infected',n)),options};
-  }
-  if(game.phase!=='playing')return null;
-  const city=Object.values(game.cities).filter(c=>c.status==='active').sort((a,b)=>a.turn-b.turn||Number(a.phase==='infected')-Number(b.phase==='infected'))[0];
-  if(!city)return null;
-  const unit=game.units.find(u=>u.city===city.name&&u.side===city.phase&&u.status==='active'&&!(u.moved&&u.acted));
-  if(!unit)return {advanceCity:city.name};
-  return {actor:unit.side==='humans'?unit.id:'infected',task:'action',unitId:unit.id,...actionOptions(game,unit.id)};
 }
 
 export class Session {
@@ -121,12 +83,8 @@ export class Session {
     throw Error(`Player ${decision.actor} failed two decision attempts`);
   }
   recordMessage(actor,text) {
-    if(!text||actor==='infected')return;
-    const g=this.record.game,u=g.units.find(u=>u.id===actor);
-    const status=g.phase==='travel'?'extracted':'active';
-    if(!u||u.side!=='humans'||u.hp<=0||u.status!==status)return;
-    const recipients=g.units.filter(v=>v.city===u.city&&v.side==='humans'&&v.hp>0&&v.status===status).map(v=>v.id);
-    this.record.messages.push({id:this.record.messages.length+1,actor,city:u.city,turn:g.cities[u.city].turn,text,recipients});
+    const message=survivorMessage(this.record.game,actor,text,this.record.messages.length+1);
+    if(message)this.record.messages.push(message);
   }
   async play() {
     if(this.started)throw Error('Session already started; decisions cannot be replayed');
@@ -138,12 +96,11 @@ export class Session {
         if(r.decisions>=this.maxDecisions)throw Error('Decision limit reached; run incomplete');
         if(r.game.phase==='travel') {
           const choices={};
-          for(const u of r.game.units.filter(u=>u.side==='humans'&&u.status==='extracted')) {
+          for(const decision of travelDecisions(r.game)) {
             if(r.decisions>=this.maxDecisions)throw Error('Decision limit reached; run incomplete');
-            const options=STAGES[r.game.stage+1].map(city=>({city,delay:ROUTES[u.city][city]}));
-            const response=await this.request({actor:u.id,task:'travel',observation:{from:u.city},options});
-            this.recordMessage(u.id,response.message);
-            choices[u.id]=options[response.choice].city;r.decisions++;
+            const response=await this.request(decision);
+            this.recordMessage(decision.actor,response.message);
+            choices[decision.actor]=decision.options[response.choice].city;r.decisions++;
             await this.save();
           }
           // Imported here only to keep all mutations in the runner's trusted process.

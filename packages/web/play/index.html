@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101718">
+  <title>Counterplay · Local practice</title>
+  <link rel="stylesheet" href="/src/play.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/">Counterplay</a>
+    <a class="lab-link" href="/">Runner lab ↗</a>
+  </header>
+  <main>
+    <section id="setup" class="setup" aria-labelledby="setup-title">
+      <div class="brief">
+        <p class="eyebrow">V0.0.3 · LOCAL PRACTICE</p>
+        <h1 id="setup-title" tabindex="-1">Get them to<br>the hospital.</h1>
+        <p class="intro">Take one survivor seat. Work with your team to escort the immune survivor to San Francisco.</p>
+        <ol class="route" aria-label="Campaign route">
+          <li><span>Departure</span>Miami or Atlanta</li>
+          <li><span>Transit</span>Houston or Denver</li>
+          <li><span>Extraction</span>San Francisco</li>
+        </ol>
+        <p class="local-note">This campaign runs in this browser tab. Reloading resets it. The other seats are scripted, and response delays are simulated.</p>
+      </div>
+      <form id="setup-form" class="panel setup-card">
+        <h2>Campaign setup</h2>
+        <div class="field-grid">
+          <label>Survivor seat
+            <select id="seat">
+              <option value="h0">Mara · Miami</option>
+              <option value="h1">Ellis · Atlanta</option>
+              <option value="h2">June · Miami</option>
+              <option value="h3">Theo · Atlanta</option>
+            </select>
+          </label>
+          <label>Campaign seed
+            <input id="seed" type="number" min="0" max="2147483647" step="1" value="0" required>
+          </label>
+        </div>
+        <label>Pacing preset
+          <select id="setup-preset">
+            <option value="fast">Fast · 8 s / instant</option>
+            <option value="normal" selected>Normal · 20 s / 0.25 s</option>
+            <option value="deliberate">Deliberate · 45 s / 0.75 s</option>
+            <option value="custom" disabled>Custom</option>
+          </select>
+        </label>
+        <div class="field-grid">
+          <label>Your deadline (seconds)
+            <input id="setup-human" type="number" min="1" max="120" step="0.001" value="20" required>
+          </label>
+          <label>Script delay (seconds)
+            <input id="setup-script" type="number" min="0" max="10" step="0.001" value="0.25" required>
+          </label>
+        </div>
+        <p class="muted">Set script delay to 0 for instant responses. Practice uses balanced reinforcements and shortest-route travel defaults.</p>
+        <button class="primary" type="submit">Start campaign <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <section id="campaign" hidden aria-label="Campaign">
+      <div class="campaign-header">
+        <div>
+          <p class="eyebrow" id="stage"></p>
+          <h1 id="city" tabindex="-1"></h1>
+          <p class="objective" id="objective"></p>
+        </div>
+        <div class="restart">
+          <button id="restart" type="button">Restart same seed</button>
+          <button id="back-setup" type="button">Campaign setup</button>
+        </div>
+      </div>
+      <div id="quick-decision" class="quick-decision" hidden>
+        <span id="quick-clock"></span>
+        <button id="jump-decision" type="button">Move controls ↓</button>
+      </div>
+      <div class="campaign-layout">
+        <div class="panel field">
+          <div class="field-header">
+            <div><h2 id="survivor"></h2><p id="field-status" class="muted"></p></div>
+            <dl class="gear" id="gear"></dl>
+          </div>
+          <div id="map"></div>
+          <ul id="legend" class="legend" aria-label="Map legend">
+            <li><i class="legend-self"></i>You</li>
+            <li><i class="legend-ally"></i>Ally</li>
+            <li><i class="legend-enemy"></i>Infected</li>
+            <li><i class="legend-move"></i>Legal move</li>
+            <li><i class="legend-fog"></i>Out of sight</li>
+            <li>↓ Exit</li>
+          </ul>
+          <ul id="contacts" class="contacts" aria-label="Visible infected" hidden></ul>
+          <p id="economy" class="economy"></p>
+        </div>
+
+        <aside class="sidebar" aria-label="Decisions and pacing">
+          <section class="panel decision-panel">
+            <div class="decision-header">
+              <div>
+                <p class="eyebrow" id="decision-kicker"></p>
+                <h2 id="decision-title" tabindex="-1"></h2>
+              </div>
+              <div class="clock">
+                <span id="clock-number"></span>
+                <span id="clock-label"></span>
+              </div>
+            </div>
+            <p id="decision-detail" class="muted"></p>
+            <p class="sr-only" id="decision-announcement" role="status"></p>
+            <div class="time-track" id="time-track" aria-hidden="true"><div id="time-fill"></div></div>
+            <div id="composer" hidden>
+              <dl class="move-status">
+                <div><dt>Draft</dt><dd id="draft"></dd></div>
+                <div id="next-status"><dt>Next move</dt><dd id="next-move" role="status"></dd></div>
+              </dl>
+              <fieldset class="choices">
+                <legend>Legal choices</legend>
+                <div id="choices"></div>
+              </fieldset>
+              <label class="message">Teammate message <span class="muted">(optional)</span>
+                <input id="message" type="text" maxlength="500" autocomplete="off" placeholder="Delivered with the applied move">
+              </label>
+              <div class="commands">
+                <button id="save" type="button">Save as next move</button>
+                <button id="clear" type="button">Clear saved move</button>
+                <button id="commit" class="primary" type="button">Commit now <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </section>
+          <details class="panel pacing">
+            <summary>Pacing settings <span id="pacing-summary"></span></summary>
+            <form id="pacing-form">
+              <label>Pacing preset
+                <select id="live-preset">
+                  <option value="fast">Fast · 8 s / instant</option>
+                  <option value="normal">Normal · 20 s / 0.25 s</option>
+                  <option value="deliberate">Deliberate · 45 s / 0.75 s</option>
+                  <option value="custom" disabled>Custom</option>
+                </select>
+              </label>
+              <div class="field-grid">
+                <label>Your deadline (seconds)
+                  <input id="live-human" type="number" min="1" max="120" step="0.001" required>
+                </label>
+                <label>Script delay (seconds)
+                  <input id="live-script" type="number" min="0" max="10" step="0.001" required>
+                </label>
+              </div>
+              <button type="submit">Apply to future decisions</button>
+              <p id="pacing-feedback" class="muted" role="status"></p>
+            </form>
+          </details>
+          <section class="panel summary" aria-labelledby="summary-title">
+            <h2 id="summary-title">Pacing summary</h2>
+            <dl class="stats">
+              <div><dt>Combat offers</dt><dd id="combat-offers">0</dd></div>
+              <div><dt>Travel offers</dt><dd id="travel-offers">0</dd></div>
+              <div><dt>Timeouts</dt><dd id="timeouts">0</dd></div>
+              <div><dt>Time waiting</dt><dd id="total-wait">0 s</dd></div>
+            </dl>
+          </section>
+        </aside>
+        <section class="panel log" aria-labelledby="log-title">
+          <h2 id="log-title">Recent activity</h2>
+          <ol id="log"></ol>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/play.js"></script>
+</body>
+</html>

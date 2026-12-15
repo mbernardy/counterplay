@@ -38,6 +38,7 @@
       "version": "0.0.2",
       "dependencies": {
         "@counterplay/game": "workspace:*",
+        "@counterplay/runner": "workspace:*",
       },
       "devDependencies": {
         "vite": "^8.0.14",
